@@ -1,7 +1,7 @@
 /* 성장: 등급 · 능력치 · 장비 · 재능 나무 · 필살기 · 마법 · 난이도
-   렙업하면 성장 점수 3점. 능력치 한 칸에 1점, 재능은 칸마다 2~5점 — 어디에 쓸지 고르는 것이 곧 빌드다.
-   재능 나무는 줄마다 요구 레벨 · 능력치가 있고, 몇몇 줄은 둘 중 하나만 고를 수 있다(갈림길) — 회차마다 다른 모양이 나온다.
-   장비 · 필살기 · 마법은 일반 → 고급 → 희귀 → 영웅 → 전설. 윗 등급일수록 세고 화려하며, 레벨이나 능력치를 요구한다. */
+   경지를 돌파하면 성장 점수 3점. 능력치 한 칸에 1점, 재능은 칸마다 2~5점 — 어디에 쓸지 고르는 것이 곧 빌드다.
+   재능 나무는 줄마다 요구 위계 · 능력치가 있고, 몇몇 줄은 둘 중 하나만 고를 수 있다(갈림길) — 회차마다 다른 모양이 나온다.
+   장비 · 필살기 · 마법은 일반 → 고급 → 희귀 → 영웅 → 전설. 윗 등급일수록 세고 화려하며, 위계나 능력치를 요구한다. */
 (function () {
   'use strict';
   const G = globalThis.G;
@@ -20,13 +20,13 @@
 
   /* ───────── 능력치 ───────── */
   const STATS = [
-    { id: 'str', name: '힘', col: '#ff8a6a', desc: '검 피해 · 넉백. 무거운 검을 든다.' },
-    { id: 'vit', name: '체력', col: '#ff6a8a', desc: '최대 체력(3점마다 ¼칸) · 받는 피해 조금 줄임.' },
-    { id: 'sta', name: '기력', col: '#8ae07a', desc: '최대 기력 · 기력 회복 · 구르기 부담.' },
-    { id: 'int', name: '지력', col: '#8ab8ff', desc: '마법 피해 · 최대 MP · 필살 게이지.' },
-    { id: 'dex', name: '솜씨', col: '#ffe066', desc: '활 피해 · 치명타 · 시위 당기는 속도.' },
+    { id: 'str', name: '힘', col: '#ff8a6a', desc: '검 피해 · 넉백 · 강인함(피격 넉백 감소) · [힘] 대화/파괴 체크.' },
+    { id: 'vit', name: '체력', col: '#ff6a8a', desc: '6점마다 하트 +1 · 피해 경감 · 함정/환경 피해 감소 · [체력] 인내 체크.' },
+    { id: 'sta', name: '기력', col: '#8ae07a', desc: '최대 기력 · 회복 · 대쉬 속도↑ · 대쉬 쿨↓ · [기력] 균형/등반 체크.' },
+    { id: 'int', name: '지력', col: '#8ab8ff', desc: '마법 피해 · 최대 MP · 원소 연계 폭발↑ · 숨은 장치 감지 · [지력] 해독 체크.' },
+    { id: 'dex', name: '솜씨', col: '#ffe066', desc: '활 피해 · 치명타 확률/배율 · 선회 민첩 · 함정 해제 · [솜씨] 흥정/손재주 체크.' },
   ];
-  const STAT_NAME = { str: '힘', vit: '체력', sta: '기력', int: '지력', dex: '솜씨', lv: 'Lv' };
+  const STAT_NAME = { str: '힘', vit: '체력', sta: '기력', int: '지력', dex: '솜씨', lv: '위계' };
   /** 20까지는 한 점이 온전히, 그 뒤로는 반만 (한쪽으로만 몰면 얻는 것이 줄어든다) */
   const soft = (v, k) => (Math.min(v, 20) + Math.max(0, v - 20) * 0.5) * k;
 
@@ -45,7 +45,7 @@
   item('sw_storm', { type: 'sword', grade: 4, name: '폭풍의 검 「천둥새」', atk: 12, reach: 25, el: 'bolt', col: '#ffe88a', glow: '#fff4a8', price: 26000, req: { str: 14, int: 8 }, desc: '고철 시장 지하에서 굴러다니던 시제품. 벨 때마다 가까운 적에게 번개가 옮는다.' });
   item('sw_moon', { type: 'sword', grade: 4, name: '월광검', atk: 13, reach: 24, crit: 0.12, speed: 0.9, col: '#c8d8ff', glow: '#a8c0ff', price: 32000, req: { dex: 14, str: 8 }, desc: '밤의 가게 주인이 「주인을 기다리던 검」이라며 꺼냈다. 치명타 +12%. 밤에는 더 날카롭다.' });
   item('sw_ember', { type: 'sword', grade: 4, name: '용암 참마도', atk: 16, reach: 27, speed: 1.2, heavy: 1.4, el: 'fire', col: '#ff8a4a', glow: '#ffb070', req: { str: 22 }, desc: '화산 분화구 깊은 곳, 식지 않는 바위에 꽂혀 있었다. 무겁고, 닿는 것마다 불이 붙는다.' });
-  item('sw_light', { grade: 5, atk: 16, req: { lv: 40 } });
+  item('sw_light', { grade: 5, atk: 20, reach: 27, speed: 0.92, crit: 0.08, req: {} });
   item('sw_dawn', { type: 'sword', grade: 5, name: '새벽의 검 「아우룸」', atk: 19, reach: 27, el: 'light', beam: true, beamAt: 0.75, col: '#fff4c8', glow: '#ffe066', req: { str: 26, lv: 38 }, desc: '초대 챔피언이 마지막으로 쥐었던 검. 체력이 ¾ 이상이면 검기가 날아간다.' });
   item('sw_void', { type: 'sword', grade: 5, name: '심연의 검', atk: 21, reach: 26, el: 'dark', drain: 0.06, col: '#8a5ad8', glow: '#c49bff', req: { str: 20, int: 16, lv: 40 }, desc: '삼킨 빛을 돌려주는 검. 벤 만큼 체력이 조금 돌아온다. 쥐고 있으면 누군가 속삭인다.' });
   // 활
@@ -76,7 +76,7 @@
   item('ar_knight', { grade: 4, req: { vit: 18, str: 12 } });
   item('ar_star', { grade: 5 });
   // 장신구
-  item('ac_sprout', { grade: 1 });
+  item('ac_sprout', { grade: 1, price: 400 });
   item('ac_str', { type: 'acc', grade: 2, name: '힘의 팔찌', fx: { str: 4 }, price: 1500, desc: '힘 +4.' });
   item('ac_shell', { type: 'acc', grade: 2, name: '거북 등딱지', fx: { vit: 5 }, price: 1800, desc: '체력 +5.' });
   item('ac_thief', { type: 'acc', grade: 2, name: '도둑의 장갑', fx: { gold: 0.5 }, price: 4200, desc: '떨어뜨리는 골드 +50%.' });
@@ -195,7 +195,7 @@
 
   /* ───────── 가게 물건 (마을마다 그 마을에 어울리는 것 · 장이 갈수록 윗 등급) ───────── */
   Object.assign(D.SHOPS, {
-    green: { name: '초록 바구니 잡화점', items: ['potion_r', 'food_corn', 'arrows10', 'ar_leather', 'bw_bone', 'ac_str', 'ac_shell'] },
+    green: { name: '초록 바구니 잡화점', items: ['potion_r', 'food_corn', 'arrows10', 'ar_leather', 'bw_bone', 'ac_sprout', 'ac_str', 'ac_shell'] },
     red: { name: '볼칸의 대장간', items: ['sw_iron', 'sh_iron', 'ar_chain', 'ar_heat', 'potion_r', 'bombs5', 'food_tteok', 'art_whirl'], forge: true },
     blue: { name: '파도 잡화점', items: ['sw_tide', 'sw_dagger', 'ar_scale', 'potion_r', 'potion_b', 'arrows10', 'food_udon', 'ac_roll', 'tome_wind'] },
     yellow: { name: '대바자르', items: ['bw_long', 'sw_great', 'ac_ring_crit', 'ac_thief', 'potion_g', 'bombs5', 'arrows10', 'ac_mp', 'art_rain', 'art_triple'] },
@@ -216,11 +216,14 @@
   delete D.FORGE.sw_wood;
 
   /* ───────── 난이도 ───────── */
+  /* 장마다 그 장의 던전 적(같은 위계 · 장비)에게 몇 대 맞으면 쓰러지는가로 맞췄다 (진짜 피해 계산 경로로 잼)
+     예전 보통: 2.8~4.8대 — 2장에선 세 대 만에 쓰러져 보통이 어려웠다. 지금: 쉬움 9~17 · 보통 4~7 · 어려움 3~5 · 매우 어려움 2~3.5
+     한 단계마다 받는 피해 ×1.4쯤, 적 체력 ×1.25쯤 */
   const DIFF = [
-    { id: 0, name: '쉬움', desc: '이야기를 따라가고 싶을 때. 받는 피해가 적고 적이 무르다.', hurt: 0.65, hp: 0.85, spd: 0.92, heal: 1.4, exp: 1.2, tele: 1.25 },
-    { id: 1, name: '보통', desc: '처음이라면. 적도 방심하지 않는다 — 구르기와 방패를 쓰게 된다.', hurt: 1.25, hp: 1.15, spd: 1, heal: 1, exp: 1, tele: 1 },
-    { id: 2, name: '어려움', desc: '한 번 한 번이 싸움이다. 받는 피해 +30%, 적 체력 +20%, 회복이 드물다.', hurt: 1.65, hp: 1.4, spd: 1.07, heal: 0.75, exp: 1.1, tele: 0.85 },
-    { id: 3, name: '악몽', desc: '한 번의 실수가 무겁다. 받는 피해 거의 두 배, 적 체력 +50%, 회복이 아주 드물다.', hurt: 2.3, hp: 1.75, spd: 1.13, heal: 0.5, exp: 1.2, tele: 0.72 },
+    { id: 0, name: '쉬움', desc: '이야기를 따라가고 싶을 때. 받는 피해가 보통의 절반 남짓, 적이 무르고 하트가 자주 떨어진다. 보스도 너그럽다.', hurt: 0.55, hp: 0.8, spd: 0.92, heal: 1.5, exp: 1.2, tele: 1.25, early: true },
+    { id: 1, name: '보통', desc: '처음이라면. 적의 공격을 읽고 구르면 넉넉히 버틴다. 보스는 다르다 — 몸짓을 익혀야 이긴다.', hurt: 0.95, hp: 1.05, spd: 1, heal: 1.1, exp: 1, tele: 1, early: true },
+    { id: 2, name: '어려움', desc: '한 번 한 번이 싸움이다. 보통보다 받는 피해 +40%, 적 체력 +25%, 정예가 잦고 하트가 드물다. 보스는 서너 대에 쓰러뜨린다.', hurt: 1.35, hp: 1.3, spd: 1.06, heal: 0.8, exp: 1.1, tele: 0.85 },
+    { id: 3, name: '매우 어려움', desc: '한 번의 실수가 무겁다. 보통보다 받는 피해 두 배, 적 체력 +50%, 적이 빠르고 회복이 아주 드물다. 보스 앞에서는 두세 대가 끝이다.', hurt: 1.9, hp: 1.6, spd: 1.12, heal: 0.55, exp: 1.2, tele: 0.72 },
   ];
   const diff = () => DIFF[(G.state && G.state.settings && G.state.settings.diff != null) ? G.state.settings.diff : 1] || DIFF[1];
 
@@ -259,7 +262,7 @@
     if (!s.stats) {
       s.stats = { str: 0, vit: 0, sta: 0, int: 0, dex: 0 };
       const spent = Object.keys(s.skills || {}).reduce((a, id) => { const sk = SKILLS.find((x) => x.id === id); return a + (sk ? sk.cost : 0); }, 0);
-      // 옛 재능은 그대로 두고, 레벨만큼 새 점수를 준다
+      // 옛 재능은 그대로 두고, 위계만큼 새 점수를 준다
       s.pts = Math.max(0, (s.lv - 1) * 3 - spent) + (s.sp || 0);
       s.sp = 0;
     }

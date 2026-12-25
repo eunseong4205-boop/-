@@ -38,7 +38,10 @@
   function move(m, e, dx, dy) {
     if (e.noClip) { e.x += dx; e.y += dy; return { hitX: false, hitY: false }; }
     let hitX = false, hitY = false;
-    const free = (x, y) => m.boxFree(x - e.bw / 2, y - e.bh, e.bw, e.bh, e.z, e) && !(G.world && G.world.propBlock(x - e.bw / 2, y - e.bh, e.bw, e.bh, e));
+    const tileFree = (x, y) => m.boxFree(x - e.bw / 2, y - e.bh, e.bw, e.bh, e.z, e);
+    // 이미 소품 · 사람과 겹쳐 서 있으면(장면이 끝나며 의자 위에 놓였다 등) 소품은 무시하고 걸어 나올 수 있게 — 예전엔 어느 쪽으로도 못 움직였다
+    const inProp = G.world && G.world.propBlock && tileFree(e.x, e.y) && G.world.propBlock(e.x - e.bw / 2, e.y - e.bh, e.bw, e.bh, e);
+    const free = inProp ? tileFree : (x, y) => tileFree(x, y) && !(G.world && G.world.propBlock(x - e.bw / 2, y - e.bh, e.bw, e.bh, e));
     // 가로
     if (dx) {
       const steps = Math.ceil(Math.abs(dx) / 4);
@@ -46,8 +49,10 @@
         const sx = dx / steps;
         if (free(e.x + sx, e.y)) { e.x += sx; continue; }
         hitX = true;
-        // 모서리 밀어주기: 위아래 4픽셀 안에 빈 곳이 있으면 그쪽으로
-        if (!dy) for (const n of [1, -1, 2, -2, 3, -3, 4, -4, 5, -5]) if (free(e.x + sx, e.y + n) && free(e.x, e.y + Math.sign(n))) { e.y += Math.sign(n) * Math.min(1, Math.abs(sx)); break; }
+        // 전방향 코너 슬라이딩: 대각선 이동/대쉬 시에도 모서리에 걸리지 않고 미끄러진다
+        const slideY = dy ? Math.sign(dy) : 0;
+        const orderY = slideY ? [slideY, slideY * 2, slideY * 3, slideY * 4, slideY * 5, -slideY, -slideY * 2] : [1, -1, 2, -2, 3, -3, 4, -4, 5, -5];
+        for (const n of orderY) if (free(e.x + sx, e.y + n) && free(e.x, e.y + Math.sign(n))) { e.y += Math.sign(n) * Math.min(1.25, Math.abs(sx) * 0.9); break; }
         break;
       }
     }
@@ -57,7 +62,9 @@
         const sy = dy / steps;
         if (free(e.x, e.y + sy)) { e.y += sy; continue; }
         hitY = true;
-        if (!dx) for (const n of [1, -1, 2, -2, 3, -3, 4, -4, 5, -5]) if (free(e.x + n, e.y + sy) && free(e.x + Math.sign(n), e.y)) { e.x += Math.sign(n) * Math.min(1, Math.abs(sy)); break; }
+        const slideX = dx ? Math.sign(dx) : 0;
+        const orderX = slideX ? [slideX, slideX * 2, slideX * 3, slideX * 4, slideX * 5, -slideX, -slideX * 2] : [1, -1, 2, -2, 3, -3, 4, -4, 5, -5];
+        for (const n of orderX) if (free(e.x + n, e.y + sy) && free(e.x + Math.sign(n), e.y)) { e.x += Math.sign(n) * Math.min(1.25, Math.abs(sy) * 0.9); break; }
         break;
       }
     }
@@ -82,6 +89,7 @@
     // 착지 칸 전체가 비어 있어야
     const lx = ux ? land.tx * TS + 8 : e.x, ly = uy ? land.ty * TS + 12 : e.y;
     if (!m.boxFree(lx - e.bw / 2, ly - e.bh, e.bw, e.bh, land.h, e)) return null;
+    if (G.world && G.world.map === m && G.world.propBlock(lx - e.bw / 2, ly - e.bh, e.bw, e.bh, e)) return null;   // 표지판 · 상자 위로 뛰어내려 박히지 않게
     return { x: lx, y: ly, h: land.h, dir: d };
   }
 

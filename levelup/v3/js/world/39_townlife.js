@@ -20,7 +20,7 @@
     rainbow: { special: 'fountain', w: 2, h: 2, name: '일곱 빛 분수', text: '분수 물줄기가 해를 받아 일곱 빛깔로 갈라진다. 천년 전에도 이 분수는 있었다고 한다.', fx: 'exp' },
     white: { special: 'statue', w: 1, h: 1, name: '얼음 성녀상', text: '얼음으로 깎은 성녀상. 한 번도 녹은 적이 없다. 발밑에 촛불 대신 작은 눈사람들이 줄지어 있다.', fx: 'vit' },
     gray: { special: 'tower', w: 3, h: 2, col: '#7a7a86', name: '멈춘 시계탑', text: '612년에 멈춘 시계. 바늘이 셋. 하나는 시, 하나는 분, 하나는 — 거꾸로 돈다. 볼트가 고치겠다고 한 지 40년.', fx: 'dex' },
-    black: { special: 'tower', w: 3, h: 2, col: '#4a3a6a', name: '등불 탑', text: '밤의 도시에서 가장 높은 등불. 16년 동안 꺼진 적이 없다. 등불지기 칸델의 할아버지가 처음 붙였다.', fx: 'int' },
+    black: { special: 'tower', w: 3, h: 2, col: '#4a3a6a', name: '등불 탑', text: '밤의 도시에서 가장 높은 등불. 한 번도 꺼진 적이 없다. 등불지기 칸델의 할아버지가 처음 붙였다.', fx: 'int' },
     colorful: { special: 'tent', w: 3, h: 2, col: '#ff8a3a', name: '발명품 전시 천막', text: '피로스 박사의 실패작 전시장. 「제1안: 날지 않는 로켓」 「제2안: 조금 나는 로켓」 … 「제411안: 거의 나는 로켓」.', fx: 'dex' },
     mist: { special: 'well', w: 1, h: 1, name: '소원 우물', text: '안개가 고여 있는 우물. 동전 대신 이름을 속삭여 넣는다고 한다. 우물이 대답하면 소원이 이루어진다고.', wish: true },
     amber: { special: 'statue', w: 1, h: 1, name: '메아리 석상', text: '귀를 기울인 사냥꾼의 석상. 말을 걸면 석상이 한 박자 늦게 따라 한다.', fx: 'sta' },
@@ -94,6 +94,86 @@
     }
   });
 
+  /* ───────── 마을 진행도 기반 살아있는 광장 축제/온기 연출 ───────── */
+  const REG_DUN = { green: 'd1', red: 'd2', blue: 'd3', yellow: 'd4', purple: 'd5', rainbow: 'd6', white: 'd7', gray: 'd8', black: 'd9', colorful: 'd11', mist: 'hl_mist', amber: 'hl_amber' };
+  function chNumber(s) {
+    if (!s || !s.ch) return 1;
+    const m = String(s.ch).match(/(\d+)/);
+    return m ? parseInt(m[1], 10) : 1;
+  }
+  function townStage(n) {
+    const s = S(); if (!s || !s.flags) return 0;
+    const fl = s.flags;
+    const ch = chNumber(s);
+    const localClear = REG_DUN[n] && fl[REG_DUN[n] + ':boss'] ? 1 : 0;
+    const tot = ['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'd8', 'd9', 'd11'].filter((d) => fl[d + ':boss']).length;
+    if (localClear && (ch >= 8 || tot >= 6)) return 3;
+    if (localClear || tot >= 3 || ch >= 5) return 2;
+    if (tot >= 1 || ch >= 2) return 1;
+    return 0;
+  }
+
+  class TownFestivalDecor extends G.ent.Ent {
+    constructor(o) { super(Object.assign({ kind: 'townfest', solid: false, hidden: false, sortBias: 360 }, o)); }
+    update(dt, Wd) {
+      this.t += dt;
+      const p = Wd.player;
+      this.near = !!(p && Math.abs(p.x - this.x) < 340 && Math.abs(p.y - this.y) < 240);
+      if (this.near) this.stage = townStage(this.n);
+    }
+    draw(g, cx, cy) {
+      if (!this.near || !this.stage) return;
+      const x = Math.round(this.x - cx), y = Math.round(this.y - cy);
+      const col = this.col || '#ffe27a';
+      const night = G.story.nightFactor ? G.story.nightFactor() : 0;
+      const pulse = 0.72 + Math.sin(this.t * 3.2) * 0.18;
+
+      // 단계 1+: 광장 네 모퉁이에 은은한 축제 등불
+      const pts = [[-56, -42], [56, -42], [-56, 40], [56, 40]];
+      for (let i = 0; i < pts.length; i++) {
+        const [ox, oy] = pts[i];
+        const bob = Math.sin(this.t * 2.1 + i * 1.4) * 1.5;
+        const lx = x + ox, ly = y + oy + bob;
+        g.globalAlpha = (night > 0.3 ? 0.32 : 0.16) * pulse;
+        g.fillStyle = col;
+        g.beginPath(); g.arc(lx, ly, 8 + this.stage * 2, 0, Math.PI * 2); g.fill();
+        g.globalAlpha = 0.9;
+        g.fillStyle = '#3e2c1e'; g.fillRect(lx - 1, ly - 5, 2, 2);
+        g.fillStyle = col; g.fillRect(lx - 2, ly - 3, 4, 5);
+        g.fillStyle = '#fffce0'; g.fillRect(lx - 1, ly - 2, 2, 3);
+      }
+      // 단계 2+: 등불 사이 축제 깃줄과 흩날리는 꽃잎/빛가루
+      if (this.stage >= 2) {
+        g.globalAlpha = 0.5;
+        g.strokeStyle = col; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(x - 56, y - 44); g.quadraticCurveTo(x, y - 28, x + 56, y - 44); g.stroke();
+        const flags = 7;
+        for (let i = 1; i < flags; i++) {
+          const t = i / flags;
+          const fx = x - 56 + 112 * t;
+          const fy = y - 44 + 4 * t * (1 - t) * 16;
+          g.fillStyle = (i & 1) ? col : '#fff5d8';
+          g.fillRect(Math.round(fx - 1), Math.round(fy), 3, 3);
+        }
+      }
+      // 단계 3: 광장 중앙 온기의 고리 및 축제 꽃잎
+      if (this.stage >= 3) {
+        g.globalAlpha = 0.14 * pulse;
+        g.strokeStyle = col; g.lineWidth = 1.5;
+        g.beginPath(); g.ellipse(x, y, 36 + Math.sin(this.t * 1.5) * 3, 24 + Math.sin(this.t * 1.5) * 2, 0, 0, Math.PI * 2); g.stroke();
+        for (let i = 0; i < 6; i++) {
+          const a = this.t * 0.55 + i * 1.047;
+          const px2 = x + Math.cos(a) * 44;
+          const py2 = y + Math.sin(a) * 28 - Math.abs(Math.sin(this.t * 1.8 + i)) * 6;
+          g.globalAlpha = 0.65;
+          g.fillStyle = (i & 1) ? col : '#ffffff';
+          g.fillRect(Math.round(px2), Math.round(py2), 2, 1);
+        }
+      }
+      g.globalAlpha = 1;
+    }
+  }
+
   /* ───────── 마을의 공기 ───────── */
   class Air extends G.ent.Ent {
     constructor(o) { super(Object.assign({ kind: 'air', solid: false, hidden: false, sortBias: 400 }, o)); this.parts = []; }
@@ -104,7 +184,8 @@
       const E = this.E, inside = p.x > E.x0 * TS - 80 && p.x < E.x1 * TS + 80 && p.y > E.y0 * TS - 80 && p.y < E.y1 * TS + 80;
       if (!inside) { this.parts.length = 0; return; }
       const A = this.A;
-      while (this.parts.length < A.n) this.parts.push({ x: p.x + (Math.random() - 0.5) * 460, y: p.y + (Math.random() - 0.5) * 280, ph: Math.random() * 6, v: 0.5 + Math.random() });
+      const boost = townStage(this.n || '') * 2;
+      while (this.parts.length < A.n + boost) this.parts.push({ x: p.x + (Math.random() - 0.5) * 460, y: p.y + (Math.random() - 0.5) * 280, ph: Math.random() * 6, v: 0.5 + Math.random() });
       const night = G.story.nightFactor ? G.story.nightFactor() : 0;
       for (const q of this.parts) {
         q.ph += dt;
@@ -119,7 +200,9 @@
           case 'leaf': q.y += 16 * q.v * dt; q.x += (10 + Math.sin(q.ph * 2) * 14) * dt; break;
           default: q.y += Math.sin(q.ph) * 2 * dt; break;
         }
-        if (Math.abs(q.x - p.x) > 260 || Math.abs(q.y - p.y) > 170) { q.x = p.x + (Math.random() - 0.5) * 460; q.y = p.y + (Math.random() < 0.5 ? -1 : 1) * (80 + Math.random() * 80); }
+        // 멀어진 알갱이는 반대편 화면 밖에서 다시 들어온다 (예전엔 화면 안 아무 데나 뚝 생겼다)
+        if (Math.abs(q.x - p.x) > 260) { q.x = p.x - Math.sign(q.x - p.x) * 250; q.y = p.y + (Math.random() - 0.5) * 300; }
+        else if (Math.abs(q.y - p.y) > 170) { q.y = p.y - Math.sign(q.y - p.y) * 160; q.x = p.x + (Math.random() - 0.5) * 480; }
       }
       this.night = night;
     }
@@ -166,7 +249,7 @@
             // 날마다 우물이 한 가지씩 속삭인다 (숨은 것들의 실마리)
             if (S().flags[key + ':day'] === today) { await c.narr('우물이 조용하다. 오늘 몫의 대답은 들었다.'); return; }
             S().flags[key + ':day'] = today;
-            const HINT = ['「사막 동쪽 구덩이… 별이 떨어지는 밤에 전망대에 올라 봐.」', '「그린 북동쪽 탑은 끝이 없어. 다섯 층마다 문지기가 있지.」', '「옛 오락기에서 Lv.40을 넘기면… 작은 열쇠가 굴러 나와.」', '「쓰러뜨린 보스의 방에 거울이 남아. 들여다보면 더 강해진 그들이 있어.」', '「길가 둥지는 이틀이면 다시 차. 사당은 하루면 다시 들어 주고.」', '「떠돌이 행상은 날마다 짐을 바꿔. 귀한 건 오래 안 있어.」', '「폐허는 밤에 가 봐. 망령 기사가 지키는 게 있어.」', '「수수께끼 비석은 날마다 문제를 바꿔. 스무 개를 풀면…」'];
+            const HINT = ['「사막 동쪽 구덩이… 별이 떨어지는 밤에 전망대에 올라 봐.」', '「그린 북동쪽 탑은 끝이 없어. 다섯 층마다 문지기가 있지.」', '「옛 오락기에서 위계 40을 넘기면… 작은 열쇠가 굴러 나와.」', '「쓰러뜨린 보스의 방에 거울이 남아. 들여다보면 더 강해진 그들이 있어.」', '「길가 둥지는 이틀이면 다시 차. 사당은 하루면 다시 들어 주고.」', '「떠돌이 행상은 날마다 짐을 바꿔. 귀한 건 오래 안 있어.」', '「폐허는 밤에 가 봐. 망령 기사가 지키는 게 있어.」', '「수수께끼 비석은 날마다 문제를 바꿔. 스무 개를 풀면…」'];
             await c.narr('우물 속에서 누군가 속삭였다.\n' + HINT[today % HINT.length]);
             return;
           }
@@ -179,14 +262,21 @@
         if (S().flags[key + ':day'] === today) { await c.narr('[s]오늘은 이미 기운을 받았다. 내일 다시 오면 또 받을 수 있다.[/]'); return; }
         {
           const first = !f(key); c.flag(key); S().flags[key + ':day'] = today;
-          if (M.fx === 'exp') { c.exp(150); await c.say(null, '물보라에 빛이 섞여 있다. [y]빛 알갱이[/]를 얻었다.', { style: 'sys' }); }
+          if (M.fx === 'exp') { c.exp(150); await c.say(null, '물보라에 빛이 섞여 있다. [y]빛의 정수[/]를 얻었다.', { style: 'sys' }); }
           else { const st = S(); st.buffs = (st.buffs || []).filter((b) => b.until > st.t); st.buffs.push({ atk: M.fx === 'str' ? 1.1 : 1, def: M.fx === 'vit' ? 0.9 : 1, stamina: M.fx === 'sta' ? 1.3 : 1, until: st.t + 300, col: '#fff4a8' }); await c.say(null, '[y]' + M.name + '의 기운[/] — 5분 동안 ' + FXNAME[M.fx] + '의 가호', { style: 'sys' }); }
           const seen = Object.keys(MARK).filter((k2) => f('mark:' + k2)).length;
           if (first && seen === Object.keys(MARK).length) { S().pts = (S().pts || 0) + 3; await c.say(null, '열두 마을의 명소를 모두 보았다. [y]성장 점수 +3[/]', { style: 'sys' }); }
         }
       } }));
     }
-    for (const [n, t] of Object.entries(OW.towns)) if (t.outer && AIR[n]) Wd.add(new Air({ x: px(t.x), y: py(t.y), E: t.outer, A: AIR[n] }));
+    for (const [n, t] of Object.entries(OW.towns)) {
+      if (t.outer && AIR[n]) Wd.add(new Air({ x: px(t.x), y: py(t.y), E: t.outer, A: AIR[n], n }));
+      if (t.plaza) {
+        const P = OW.PLAN && OW.PLAN[n];
+        Wd.add(new TownFestivalDecor({ x: px(t.plaza.x + 1), y: py(t.plaza.y + 1), n, col: (P && P.festCol) || (AIR[n] && AIR[n].col) || '#ffe27a' }));
+      }
+    }
   });
   ST.MARK = MARK;
+  ST.townStage = townStage;
 })();

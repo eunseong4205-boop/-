@@ -54,7 +54,9 @@
   function toScreen(x, y) {
     const cv = $('cv'), s = G.game.scale || 1;
     const Wd = W();
-    return [parseFloat(cv.style.left || 0) + (x - Wd.rcx) * s, parseFloat(cv.style.top || 0) + (y - Wd.rcy) * s];
+    const z = (Wd.cam && Wd.cam.zoom) || 1, hw = Wd.view.w / 2, hh = Wd.view.h / 2;
+    const lx = hw + (x - Wd.rcx - hw) * z, ly = hh + (y - Wd.rcy - hh) * z;
+    return [parseFloat(cv.style.left || 0) + lx * s, parseFloat(cv.style.top || 0) + ly * s];
   }
   function bubble(e, text, o) {
     o = o || {};

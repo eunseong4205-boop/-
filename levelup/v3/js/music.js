@@ -4,7 +4,7 @@
   const G = globalThis.G;
   const T = {};
 
-  // 테마 「무한렙업의 노래」 — 버튼을 처음 누른 날의 기분
+  // 테마 「여명의 서약」 — 검을 처음 쥔 날의 기분
   T.title = { bpm: 126, chords: 'C G Am Em F C Dm G C G Am Em F G C C', bass: 'oct', arp: 'up16', drums: 'rock', leadWave: 'sq25',
     lead: 'o5 l8 e4 g e c4 e g d4 g4 b4. a c4 e c <a4> c e g4. e d4 e4 f4 a f c4 f a g4 e g >c4< g4 f4 e d e4 f4 d2. r4 ' +
       'e4 g e >c4< b a b4 a g d4 g4 a4 >c< a e4 a g g4 e d e2 f4 a >c d4 c< a b4 >d< b g4 a b >c2< g4 e4 c2. r4' };
@@ -56,7 +56,7 @@
   // 하늘 정거장 — 400년의 정적
   T.space = { bpm: 96, chords: 'Ebmaj7 F Ebmaj7 F Cm7 Bb Ab Bb', bass: 'long', arp: 'up16', arpWave: 'sine', arpVol: 0.06, drums: 'none', leadWave: 'sine', leadVol: 0.15,
     lead: 'o5 l8 g2 b-2 a2. r4 g4. b- >d2< >c1< e-2 g4 b-4 f2 d2 e-2 c2 d2. r4' };
-  // 절대 강자 행성 아스트라
+  // 절대 강자의 별 천휘
   T.planet = { bpm: 104, chords: 'Dm Bb F C Dm Bb C A', bass: 'root', arp: 'updown', arpVol: 0.05, drums: 'half', leadWave: 'sq25',
     lead: 'o5 l8 a2 d4. e f2 b-4. a a2 c4. d e2. r4 a4 >d4 c4< a4 b-4 a g f2 g4. a b-4 >c4< c+2. r4' };
   // 전투
@@ -83,7 +83,7 @@
   // 긴장 · 위기
   T.danger = { bpm: 132, chords: 'Em F Em F:2 G:2', bass: 'pulse', drums: 'tick', drumVol: 0.8, leadWave: 'sq25', leadVol: 0.1,
     lead: 'o5 l8 e4 r e f4 r e f4 r f g4 r f e4 r e b4 a g f4 e f g4 f g' };
-  // 징수탑 · 천년성
+  // 봉납탑 · 천년성
   T.castle = { bpm: 84, chords: 'Cm Cm Ab G Cm Cm Db G', bass: 'long', arp: 'pad', arpVol: 0.05, drumMML: 'l2 [k r]', leadWave: 'sq12', leadVol: 0.11,
     lead: 'o4 l8 c2 e-4 g4 f2 e-4 d4 c2 e-4 a-4 g1 >c2< b-4 a-4 g2 f4 e-4 d-2 f4 a-4 g1' };
   // 여관 · 쉼터 · 도서관
@@ -147,7 +147,7 @@
     harm: 'o4 l2 e g e d c d a b e g e d c d c d', harmWave: 'sq12', harmVol: 0.05 };
   T.tower_high = { bpm: 142, chords: 'Am F G E Am F G E', bass: 'gallop', arp: 'up16', arpVol: 0.045, drums: 'boss', leadWave: 'sq50', leadVol: 0.1,
     lead: 'o5 l8 a4 o6 c e a4 e c | o5 a4 o6 c f a4 f c | o5 b4 o6 d g b4 g d | o5 g+2 b2 | o5 a4 o6 c e a4 o7 c o6 a | o6 f4 a o7 c o6 f4 c o5 a | o5 g4 b o6 d g4 d o5 b | o5 g+2 e2' };
-  // 옛 오락기 — 「무한으로 렙업하기」에 바치는 가락
+  // 옛 오락기 — 「끝없는 여정」에 바치는 가락
   T.arcade = { bpm: 168, chords: 'C C F G C C G G', bass: 'oct', arp: 'up16', arpVol: 0.05, drums: 'dance', leadWave: 'sq50', leadVol: 0.1,
     lead: 'o5 l8 c e g o6 c o5 g e c e | o5 c e g o6 c e4 c o5 g | o5 f a o6 c f c o5 a f a | o5 g b o6 d g d o5 b g b | o5 c e g o6 c o5 g e c e | o5 c e g o6 c e4 g4 | o6 g f e d e4 d4 | o6 c2 r2' };
   // 별똥별 구덩이 — 떨어진 별의 숨

@@ -4,7 +4,7 @@
    시련의 탑     : 세 갈래의 시험관 「트리아」 — 검 · 활 · 지팡이를 번갈아 든다. 갈래마다 뚫리는 방법이 다르다
    잊힌 묘지     : 무덤지기 「부르는 자」 — 거의 보이지 않는다. 등불 · 빛 · 횃불 곁에서만 칼이 닿는다
    별똥별 구덩이 : 유성두꺼비 — 떨어진 별을 삼키면 달아오른다. 별을 먼저 부수면 굶는다
-   옛 렙업의 땅  : 렙업 슬라임 「Lv.9999」 — 작은 슬라임을 먹을수록 레벨이 오른다. 먹히기 전에 잡아라 */
+   옛 각성의 땅  : 각성 슬라임 「Lv.9999」 — 작은 슬라임을 먹을수록 위계가 오른다. 먹히기 전에 잡아라 */
 (function () {
   'use strict';
   const G = globalThis.G;
@@ -334,16 +334,16 @@
       });
     } });
 
-  /* ═════════ 6. 렙업 슬라임 「Lv.9999」 (옛 렙업의 땅) ═════════ */
-  def('lvslime', { name: 'Lv.9999', title: '옛 렙업의 땅 · 렙업 슬라임 「Lv.9999」', hp: 420, atk: 7, r: 22, h: 36, col: '#6ae07a', exp: 999, gold: 999, speed: 36,
+  /* ═════════ 6. 각성 슬라임 「Lv.9999」 (옛 각성의 땅) ═════════ */
+  def('lvslime', { name: 'Lv.9999', title: '옛 각성의 땅 · 각성 슬라임 「Lv.9999」', hp: 420, atk: 7, r: 22, h: 36, col: '#6ae07a', exp: 999, gold: 999, speed: 36,
     init(e) { e.lvN = 9990; e.grow = 0; },
-    phase2(e) { G.cine.bubble(e, '렙업! 렙업! 렙업!', { life: 2 }); },
+    phase2(e) { G.cine.bubble(e, '경지 돌파! 경지 돌파! 각성!', { life: 2 }); },
     ai(e, dt, Wd) {
       const p = Wd.player;
-      // 작은 슬라임들이 몸으로 모여든다 → 닿으면 렙업
+      // 작은 슬라임들이 몸으로 모여든다 → 닿으면 각성
       for (const m of Wd.ents) if (m.minion && !m.dead && m.type !== 'boss' && U.dist(m.x, m.y, e.x, e.y) < e.r + 8) {
         m.dead = true; e.lvN++; e.grow = Math.min(8, e.grow + 1); e.atk += 0.5; e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.05);
-        G.fx.float(e.x, e.y - 50, '렙업! Lv.' + e.lvN, '#ffe066', { big: true }); G.fx.ring(e.x, e.y - 16, '#ffe066', 30, 0.4, 2); sfx('levelup');
+        G.fx.float(e.x, e.y - 50, '각성! Lv.' + e.lvN, '#ffe066', { big: true }); G.fx.ring(e.x, e.y - 16, '#ffe066', 30, 0.4, 2); sfx('levelup');
       }
       for (const m of Wd.ents) if (m.minion && !m.dead && m.feeds) { const [nx, ny] = U.norm(e.x - m.x, e.y - m.y); E.move(Wd.map, m, nx * 26 * dt, ny * 26 * dt); }
       e.r = 22 + e.grow; e.h = 36 + e.grow * 2;
@@ -357,7 +357,7 @@
       }
       if (e.st === 'spawn') {
         if (e.stT < 0.02) {
-          G.cine.bubble(e, '얘들아, 경험치 주러 와!', { life: 1.6 });
+          G.cine.bubble(e, '얘들아, 빛의 겹 보태러 와!', { life: 1.6 });
           const rr = roomRect(e), n = e.phase2 ? 5 : 3;
           for (let i = 0; i < n; i++) { const corner = [[rr.x0, rr.y0], [rr.x1, rr.y0], [rr.x0, rr.y1], [rr.x1, rr.y1], [(rr.x0 + rr.x1) / 2, rr.y1]][i % 5]; const m = minion(e, 'slime', corner[0], corner[1]); m.feeds = true; m.aggro = false; m.hp = m.maxHp = 6 + S().lv * 0.3; }
         }
@@ -389,7 +389,7 @@
         b.ellipse(26, 26, 24, 14, r[1]); b.ellipse(26, 22, 22, 14, r[2]); b.ellipse(18, 16, 7, 5, r[3]); b.ellipse(15, 14, 3, 2, '#ffffff');
         b.rect(16, 22, 4, 5, '#140c1c'); b.rect(32, 22, 4, 5, '#140c1c'); b.px(17, 23, '#ffffff'); b.px(33, 23, '#ffffff');
         b.hline(22, 30, 30, '#140c1c'); b.px(21, 29, '#140c1c'); b.px(31, 29, '#140c1c');
-        // 왕관 (옛 렙업 게임의 슬라임 왕)
+        // 왕관 (옛 각성 신화의 슬라임 왕)
         poly(b, [[16, 10], [18, 2], [22, 7], [26, 0], [30, 7], [34, 2], [36, 10]], '#ffd84a'); b.px(26, 4, '#ff5a7a');
       });
     } });

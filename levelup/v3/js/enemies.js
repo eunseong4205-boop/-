@@ -336,6 +336,7 @@
       if (d > range) return false;
       if (!this.fly && Math.abs((p.z || 0) - (this.z || 0)) > 0 && !p.onStairs && !this.onStairs) return false;
       if (G.state && G.st.derive(G.state).stealth && d > range * 0.5) return false;
+      if (p.cloakT > 0 && d > 16) return false;   // 그림자 걸음
       const n = Math.ceil(d / 10);
       for (let i = 1; i < n; i++) { const k = i / n; if (!m.shotFree(U.lerp(this.x, p.x, k), U.lerp(this.y - 6, p.y - 6, k), Math.max(this.z, p.z))) return false; }
       return true;
@@ -394,7 +395,8 @@
       if (this.tele > 0) this.tele -= dt;
       // 불 · 얼음
       if (this.squash > 0) this.squash -= dt;
-      if (this.poisonT > 0) { this.poisonT -= dt; this.poisonTick = (this.poisonTick || 0) + dt; if (this.poisonTick > 0.5) { this.poisonTick = 0; this.hp -= 0.3 + this.maxHp * 0.015; this.flash = 0.04; this.flashCol = '#9ae86a'; if (this.hp <= 0) C().kill(this, { el: 'poison' }); } if (Math.random() < dt * 10) G.fx.part({ x: this.x + (Math.random() - 0.5) * 10, y: this.y, z: Math.random() * this.h, vz: 18, g: 0, life: 0.5, col: '#8ad84a', size: 1 }); }
+      if (this.hurtTilt) this.hurtTilt = U.approach(this.hurtTilt, 0, dt * 7);
+      if (this.poisonT > 0) { this.poisonT -= dt; this.poisonTick = (this.poisonTick || 0) + dt; if (this.poisonTick > 0.5) { this.poisonTick = 0; this.hp -= 0.3 + this.maxHp * 0.015; this.flash = 0.04; this.flashCol = this.bleed ? '#ff4a6a' : '#9ae86a'; if (this.hp <= 0) C().kill(this, { el: this.bleed ? 'bleed' : 'poison' }); } if (Math.random() < dt * 10) G.fx.part({ x: this.x + (Math.random() - 0.5) * 10, y: this.y, z: Math.random() * this.h, vz: this.bleed ? -14 : 18, g: this.bleed ? 40 : 0, life: 0.45, col: this.bleed ? '#ff4a6a' : '#8ad84a', size: 1 }); if (this.poisonT <= 0) this.bleed = false; }
       if (this.burnT > 0) { this.burnT -= dt; this.burnTick = (this.burnTick || 0) + dt; if (this.burnTick > 0.5) { this.burnTick = 0; this.hp -= 0.5 + this.maxHp * 0.02; this.flash = 0.05; if (this.hp <= 0) C().kill(this, { el: 'fire' }); } if (Math.random() < dt * 20) G.fx.part({ x: this.x + (Math.random() - 0.5) * 10, y: this.y, z: Math.random() * this.h, vz: 30, g: 0, life: 0.35, col: Math.random() < 0.5 ? '#ffb040' : '#ff5a2a', size: 1, glow: true }); }
       // 넉백
       if (this.kx || this.ky) {
@@ -416,7 +418,7 @@
       }
     }
     fallIn(kind) {
-      this.dead = true;
+      this.dead = true; this._noFade = true;   // 빠진 것은 흐려지며 서 있지 않는다
       G.fx.dust(this.x, this.y, 6);
       if (kind === 'lava') { G.fx.sparks(this.x, this.y, 10, '#ff8a3a'); sfx('burn'); }
       else sfx('fall');
@@ -462,6 +464,8 @@
       if (this.st === 'hidden' && this.ai !== 'worm') return;
       if (this.ai === 'ghost' && !this.revealed && !this.aggro) g.globalAlpha = 0.18 + Math.sin(this.t * 3) * 0.08;
       else if (this.ai === 'ghost') g.globalAlpha = 0.85;
+      else if (this.ai === 'shade' && this.st === 'fade') g.globalAlpha = Math.max(0.05, 1 - this.stT / 0.5);
+      else if (this.ai === 'shade' && this.appearT > 0) g.globalAlpha = Math.max(0.05, 1 - this.appearT / 0.45);
       let x, y, img;
       if (this.look) {
         this.state = this.state || 'idle';
@@ -479,7 +483,8 @@
         else if (this.tele > 0) { const k = Math.sin(this.t * 26) * 0.5 + 0.5; sx = 1.06 + k * 0.05; sy = 0.94 - k * 0.04; }
         else if (this.jz > 1) { sx = 0.9; sy = 1.1; }
         else if (!this.fly && (this.ai === 'hop' || this.ai === 'swarm')) { const b = Math.sin(this.t * 6 + (this.blinkSeed || 0)); sx = 1 + b * 0.04; sy = 1 - b * 0.04; }
-        const drawIm = (src) => { if (sx === 1 && sy === 1) g.drawImage(src, x, y); else { g.save(); g.translate(x + src.width / 2, y + src.height); g.scale(sx, sy); g.drawImage(src, -src.width / 2, -src.height); g.restore(); } };
+        const tilt = this.hurtTilt || (this.tele > 0 ? Math.sin(this.t * 30) * 0.05 : 0);
+        const drawIm = (src) => { if (sx === 1 && sy === 1 && !tilt) g.drawImage(src, x, y); else { g.save(); g.translate(x + src.width / 2, y + src.height); if (tilt) g.rotate(tilt); g.scale(sx, sy); g.drawImage(src, -src.width / 2, -src.height); g.restore(); } };
         if (this.freezeT > 0) drawIm(X.tint(im, '#bfe8ff', 0.6));
         else drawIm(im);
         if (this.flash > 0) { g.globalAlpha = Math.min(1, this.flash * 8); drawIm(X.silhouette(im, this.flashCol || '#ffffff')); this.flashCol = null; }
@@ -490,6 +495,9 @@
       if (this.freezeT > 0 && this.look) { g.globalAlpha = 0.45; g.fillStyle = '#bfe8ff'; g.fillRect(ex - 7, top + 6, 14, this.h); g.globalAlpha = 1; }
       // 예고: 번쩍이는 느낌표
       if (this.tele > 0) {
+        const pulse = 0.5 + 0.5 * Math.sin(this.t * 28);
+        g.save(); g.globalAlpha = 0.25 + pulse * 0.35; g.strokeStyle = '#ff6a6a'; g.lineWidth = 1;
+        g.beginPath(); g.ellipse(ex, Math.round(this.y - cy - 1), this.r + 3 + pulse * 2, (this.r + 3) * 0.42, 0, 0, Math.PI * 2); g.stroke(); g.restore();
         if (Math.floor(this.tele * 16) % 2 === 0) { g.fillStyle = '#ffe066'; g.fillRect(ex - 1, top - 6, 2, 5); g.fillRect(ex - 1, top, 2, 2); }
       }
       // 기절 별
@@ -870,7 +878,9 @@
     /* 흑점의 그림자: 빛을 먹으러 곧장 */
     shade(e, dt) {
       const p = e.p;
-      if (e.st === 'fade') { if (e.stT > 0.6) { const a = Math.random() * Math.PI * 2; e.x = p.x + Math.cos(a) * 70; e.y = p.y + Math.sin(a) * 50; e.set('idle'); } return; }
+      // 흐려졌다가(0.5초) 주인공 둘레의 어둠에서 다시 짙어진다 — 예전엔 선 채로 있다가 옆에 뚝 나타났다
+      if (e.st === 'fade') { if (e.stT > 0.6) { const a = Math.random() * Math.PI * 2; e.x = p.x + Math.cos(a) * 70; e.y = p.y + Math.sin(a) * 50; e.set('idle'); e.appearT = 0.45; G.fx.glow(e.x, e.y - 8, '#3a1a5a', 12); } return; }
+      if (e.appearT > 0) e.appearT -= dt;
       e.toward(p.x, p.y - 6, e.speed * (0.8 + Math.sin(e.t * 2) * 0.3), dt);
       if (e.stT > 3 && Math.random() < dt) { e.set('fade'); G.fx.glow(e.x, e.y - 8, '#3a1a5a', 12); }
     },

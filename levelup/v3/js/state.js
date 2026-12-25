@@ -7,10 +7,59 @@
   const U = G.u;
   const VERSION = 3;
   const KEY = 'levelup-v3-save';
+  const SLOT_KEYS = { 1: 'levelup-v3-slot-1', 2: 'levelup-v3-slot-2', 3: 'levelup-v3-slot-3' };
+  const SLOT_LABELS = { auto: '자동 저장', 1: '슬롯 1', 2: '슬롯 2', 3: '슬롯 3' };
+  let lastSafeRaw = null;
+  let lastSafeMeta = null;
+
+  function storageKey(slot) {
+    if (slot == null || slot === 'auto' || slot === 0) return KEY;
+    return SLOT_KEYS[slot] || KEY;
+  }
+  function currentAreaLabel() {
+    try {
+      const W = G.world, m = W && W.map, p = W && W.player;
+      if (!m) return '';
+      if (m.overworld && p && G.ow && G.ow.SHORT && m.regName) {
+        const TS = (G.tiles && G.tiles.TS) || 16;
+        const rn = m.regName(Math.floor(p.x / TS), Math.floor(p.y / TS));
+        return G.ow.SHORT[rn] || m.name || '이리스 대륙';
+      }
+      return m.name || '';
+    } catch (_) { return ''; }
+  }
+  function safeSerialize(s) {
+    try { return JSON.stringify(s); } catch (_) { return null; }
+  }
+  function storageOk() {
+    try {
+      const k = '__lvup_probe__';
+      localStorage.setItem(k, '1');
+      localStorage.removeItem(k);
+      return true;
+    } catch (_) { return false; }
+  }
+  function hydrate(raw) {
+    if (!raw) return null;
+    try {
+      const s = JSON.parse(raw);
+      if (!s || s.v !== VERSION) return null;
+      const f = fresh();
+      const r = Object.assign(f, s);
+      r.settings = Object.assign(fresh().settings, s.settings || {});
+      return G.prog ? G.prog.migrate(r) : r;
+    } catch (_) { return null; }
+  }
+  function readRaw(key) {
+    try { return localStorage.getItem(key); } catch (_) { return null; }
+  }
+  function writeRaw(key, raw) {
+    try { localStorage.setItem(key, raw); return true; } catch (_) { return false; }
+  }
 
   function fresh(name, gender) {
     return {
-      v: VERSION, name: name || '아린', gender: gender || 'boy', t: 0,
+      v: VERSION, worldVer: (G.ow && G.ow.VER) || 4, name: name || '아린', gender: gender || 'boy', t: 0,
       hearts: 3, hp: 12, mp: 30, mpMaxBase: 30, stamBase: 100,
       lv: 1, exp: 0, sp: 0, pts: 0, gold: 0,
       stats: { str: 0, vit: 0, sta: 0, int: 0, dex: 0 }, specials: { flash: true }, specialMove: 'flash', deaths: 0,
@@ -41,7 +90,8 @@
     const st = s.stats || {};
     const stat = (k) => Math.max(0, (st[k] || 0) + sum(k));
     const STR = stat('str'), VIT = stat('vit'), STA = stat('sta'), INT = stat('int'), DEX = stat('dex');
-    const hpMax = (s.hearts + (sk('sv_heart') ? 1 : 0)) * 4 + Math.floor(VIT / 3);
+    // 체력(VIT)은 6점마다 하트 한 칸을 통째로 (예전: 3점마다 ¼칸 — 빈 하트 칸이 ¼만 차 보이던 것)
+    const hpMax = (s.hearts + (sk('sv_heart') ? 1 : 0) + Math.floor(VIT / 6)) * 4;
     const low = hpMax > 0 ? 1 - U.clamp(s.hp / hpMax, 0, 1) : 0;
     const rage = (sum('berserk') && s.hp < hpMax / 2 ? 1 + sum('berserk') : 1) * (sk('sv_adren') ? 1 + 0.4 * low : 1);
     const soft = P ? P.soft : (v, k) => v * k;
@@ -86,6 +136,16 @@
       warm: s.buffs.some((b) => b.until > now && b.warm) || ar.resist === 'cold' || ar.resist === 'all',
       heatOk: ar.resist === 'heat' || ar.resist === 'all',
       stealth: !!ar.stealth,
+      poiseMul: Math.max(0.45, 1 - soft(STR, 0.02)),
+      trapDef: Math.max(0.55, 1 - soft(VIT, 0.022)),
+      rollSpdMul: 1 + Math.min(0.24, soft(STA, 0.011)),
+      rollCdMul: Math.max(0.72, 1 - soft(STA, 0.013)),
+      comboMul: 1 + soft(INT, 0.025),
+      senseBonus: Math.min(72, INT * 3.5),
+      critDmg: 1.6 + Math.min(0.65, soft(DEX, 0.018)),
+      turnMul: 1 + Math.min(0.35, soft(DEX, 0.016)),
+      moveSpdMul: 1 + (buff('haste', 1) - 1),
+      dashTint: null,
       stats: { str: STR, vit: VIT, sta: STA, int: INT, dex: DEX },
     };
   }
@@ -122,7 +182,7 @@
   function take(s, id, n) { n = n || 1; if (!has(s, id, n)) return false; s.inv[id] -= n; if (s.inv[id] <= 0) delete s.inv[id]; return true; }
   function learnSpell(s, id) { s.spells[id] = true; if (!s.spell) s.spell = id; }
 
-  /** 빛 알갱이(경험). 렙업하면 참을 돌려준다 */
+  /** 빛의 정수(빛의 겹). 경지를 돌파하면 1 이상을 돌려준다 */
   function gainExp(s, n) {
     s.exp += n * derive(s).expMul * (G.prog ? G.prog.diff().exp : 1);
     let up = 0;
@@ -132,11 +192,116 @@
   }
 
   function serialize(s) { return JSON.stringify(s); }
-  /** 기록: 이야기 장면이 도는 중(싸움 · 놀이로 잠깐 조작을 돌려준 때 포함)에는 남기지 않는다 — 반쯤 끝난 장면이 기록되면 다시 불러왔을 때 이야기가 멈춘다 */
-  function save(s, force) { if (!force && G.script && (G.script.busy || G.script.running)) return false; try { s.saved = Date.now(); localStorage.setItem(KEY, serialize(s)); return true; } catch (_) { return false; } }
-  function load() { try { const raw = localStorage.getItem(KEY); if (!raw) return null; const s = JSON.parse(raw); if (!s || s.v !== VERSION) return null; const f = fresh(); const r = Object.assign(f, s); r.settings = Object.assign(fresh().settings, s.settings || {}); return G.prog ? G.prog.migrate(r) : r; } catch (_) { return null; } }
-  function clear() { try { localStorage.removeItem(KEY); } catch (_) { /* 무시 */ } }
+  /** 안전한 플레이 중 상태를 메모리에 스냅샷 (컷신 도중 종료 시 직전 안전 지점으로 복구용) */
+  function captureSafe(s) {
+    if (!s || !s.map) return false;
+    if (G.script && (G.script.busy || G.script.running)) return false;
+    s.savedArea = currentAreaLabel() || s.savedArea || '';
+    const raw = safeSerialize(s);
+    if (!raw) return false;
+    lastSafeRaw = raw;
+    lastSafeMeta = { name: s.name, map: s.map, saved: Date.now() };
+    return true;
+  }
+  /** 기록: 이야기 장면이 도는 중(force=false)에는 남기지 않는다 — 반쯤 끝난 장면이 기록되면 다시 불러왔을 때 이야기가 멈춘다 */
+  function save(s, force, slot, opts) {
+    opts = opts || {};
+    if (!s) return false;
+    if (!force && G.script && (G.script.busy || G.script.running)) return false;
+    const targetSlot = (slot == null || slot === 0) ? 'auto' : slot;
+    const key = storageKey(targetSlot);
+    s.saved = Date.now();
+    s.saveKind = targetSlot === 'auto' ? 'auto' : 'manual';
+    if (s.worldVer == null && G.ow && G.ow.VER) s.worldVer = G.ow.VER;
+    const area = currentAreaLabel();
+    if (area) s.savedArea = area;
+    const raw = safeSerialize(s);
+    if (!raw || !writeRaw(key, raw)) return false;
+    if (targetSlot === 'auto') {
+      lastSafeRaw = raw;
+      lastSafeMeta = { name: s.name, map: s.map, saved: s.saved };
+    }
+    if (!opts.silent && G.hud && typeof G.hud.flashSave === 'function') {
+      G.hud.flashSave(targetSlot === 'auto' ? (opts.label || '자동 저장됨') : (SLOT_LABELS[targetSlot] + ' 저장됨'));
+    }
+    return true;
+  }
+  /** 창 닫기 · 탭 전환 · 타이틀 이동 시 자동 저장 (타이틀 빈 상태 덮어쓰기 방지 + 컷신 중 직전 안전 스냅샷 기록) */
+  function saveOnExit(s) {
+    const GM = G.game, W = G.world;
+    if (!s || !GM || GM.scene !== 'play' || !W || !W.map) return false;
+    const p = W.player;
+    if (p && p.safe && p.state !== 'fall' && p.state !== 'jump' && !p.onStairs) {
+      s.x = p.safe.x; s.y = p.safe.y; s.map = W.map.id;
+    } else if (!s.map && W.map.id) {
+      s.map = W.map.id;
+    }
+    const busy = !!(G.script && (G.script.busy || G.script.running));
+    if (busy) {
+      if (lastSafeRaw && lastSafeMeta && lastSafeMeta.name === s.name) {
+        try {
+          const obj = JSON.parse(lastSafeRaw);
+          obj.saved = Date.now();
+          obj.saveKind = 'auto';
+          const out = safeSerialize(obj);
+          if (out) return writeRaw(KEY, out);
+        } catch (_) { return writeRaw(KEY, lastSafeRaw); }
+      }
+      if (s.map) return save(s, true, 'auto', { silent: true });
+      return false;
+    }
+    return save(s, true, 'auto', { silent: true });
+  }
+  function load(slot) {
+    if (slot != null) return hydrate(readRaw(storageKey(slot)));
+    const auto = hydrate(readRaw(KEY));
+    if (auto) return auto;
+    const lt = latestSave();
+    return lt ? lt.save : null;
+  }
+  function listSlots() {
+    return [
+      { id: 'auto', label: SLOT_LABELS.auto, save: hydrate(readRaw(KEY)) },
+      { id: 1, label: SLOT_LABELS[1], save: hydrate(readRaw(SLOT_KEYS[1])) },
+      { id: 2, label: SLOT_LABELS[2], save: hydrate(readRaw(SLOT_KEYS[2])) },
+      { id: 3, label: SLOT_LABELS[3], save: hydrate(readRaw(SLOT_KEYS[3])) },
+    ];
+  }
+  function latestSave() {
+    let best = null;
+    for (const item of listSlots()) {
+      if (!item.save) continue;
+      if (!best || (item.save.saved || 0) > (best.save.saved || 0)) {
+        best = { slot: item.id, label: item.label, save: item.save };
+      }
+    }
+    return best;
+  }
+  function deleteSlot(slot) {
+    try {
+      localStorage.removeItem(storageKey(slot));
+      if (slot == null || slot === 'auto' || slot === 0) { lastSafeRaw = null; lastSafeMeta = null; }
+      return true;
+    } catch (_) { return false; }
+  }
+  function exportJson(s) {
+    const target = s && s.map ? s : (latestSave() && latestSave().save) || null;
+    if (!target) return null;
+    try { return JSON.stringify(target, null, 2); } catch (_) { return null; }
+  }
+  function importJson(raw) {
+    const parsed = hydrate(raw);
+    if (!parsed || typeof parsed !== 'object' || !parsed.name || !parsed.lv) return null;
+    parsed.saved = Date.now();
+    parsed.saveKind = 'import';
+    const out = safeSerialize(parsed);
+    if (!out || !writeRaw(KEY, out)) return null;
+    lastSafeRaw = out;
+    lastSafeMeta = { name: parsed.name, map: parsed.map, saved: parsed.saved };
+    return parsed;
+  }
+  function clear() { try { localStorage.removeItem(KEY); lastSafeRaw = null; lastSafeMeta = null; } catch (_) { /* 무시 */ } }
 
-  G.st = { fresh, derive, has, give, take, autoEquip, learnSpell, gainExp, save, load, clear, serialize, VERSION };
+  G.st = { fresh, derive, has, give, take, autoEquip, learnSpell, gainExp, save, saveOnExit, captureSafe, load, latestSave, listSlots, deleteSlot, exportJson, importJson, storageOk, clear, serialize, VERSION, KEY, SLOT_KEYS };
   G.state = fresh();
 })();

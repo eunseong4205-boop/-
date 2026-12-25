@@ -9,12 +9,12 @@
 
   /* ── 검: atk(한 번 벨 때 피해) · reach(사거리) · el(속성) · beam(체력 가득일 때 검기) ── */
   item('sw_wood', { type: 'sword', name: '연습용 목검', atk: 2, reach: 20, col: '#c8a070', desc: '할머니가 깎아 준 목검. 가볍다.' });
-  item('sw_start', { type: 'sword', name: '시작의 검', atk: 3, reach: 22, col: '#e8f0ff', glow: '#ffffff', desc: '아우룸이 남긴 검. 벨 때마다 빛이 흩어진다. 버튼이 아니라 검이었다.', beam: false });
+  item('sw_start', { type: 'sword', name: '시작의 검', atk: 3, reach: 22, col: '#e8f0ff', glow: '#ffffff', desc: '초대 패자 아우룸이 남긴 검. 벨 때마다 성광이 흩어진다. 손잡이 끝에 깃든 것은 쇳조각이 아니라 검이었다.', beam: false });
   item('sw_iron', { type: 'sword', name: '레드 강철검', atk: 5, reach: 23, col: '#c8d0e0', price: 900, desc: '볼칸의 대장간에서 두드린 검. 정직하게 무겁다.' });
   item('sw_flame', { type: 'sword', name: '불꽃 강철검', atk: 7, reach: 23, col: '#ffb070', el: 'fire', desc: '불도롱뇽의 비늘을 녹여 넣었다. 베면 불이 붙는다. 풀과 얼음을 태운다.' });
   item('sw_tide', { type: 'sword', name: '파도의 곡검', atk: 8, reach: 26, col: '#8ad8ff', el: 'ice', price: 12000, desc: '블루 어부들의 곡검. 사거리가 길고, 베인 적은 잠깐 얼어붙는다.' });
   item('sw_silver', { type: 'sword', name: '백은검', atk: 11, reach: 24, col: '#f0f4ff', el: 'light', desc: '에델이 넘겨준 성기사의 검. 망자에게 두 배.' });
-  item('sw_light', { type: 'sword', name: '빛의 검', atk: 15, reach: 26, col: '#fff8d0', el: 'light', beam: true, glow: '#fff0a8', desc: '세린이 16년 동안 쥐고 있던 검. 체력이 가득하면 검기가 날아간다.' });
+  item('sw_light', { type: 'sword', name: '빛의 검', atk: 20, reach: 27, speed: 0.92, crit: 0.08, col: '#fff8d0', el: 'light', beam: true, glow: '#fff0a8', desc: '세린이 16년 동안 쥐고 있던 검. 체력이 75% 이상이면 검기가 날아간다. 치명타 +8%.' });
 
   /* ── 방패: 정면 투사체를 막는다. lv가 높을수록 센 것을 막는다 ── */
   item('sh_wood', { type: 'shield', name: '나무 방패', lv: 1, desc: '화살과 돌을 막는다.' });
@@ -28,7 +28,7 @@
   item('ar_cold', { type: 'armor', name: '털 외투', def: 0.8, resist: 'cold', price: 8000, desc: '설원의 추위를 막는다. 받는 피해 -20%.' });
   item('ar_knight', { type: 'armor', name: '백은 갑옷', def: 0.6, desc: '받는 피해 -40%. 구르기가 조금 무겁다.' });
   item('ar_shadow', { type: 'armor', name: '밤의 옷', def: 0.75, stealth: 1, price: 40000, desc: '받는 피해 -25%. 적이 늦게 알아챈다.' });
-  item('ar_star', { type: 'armor', name: '별빛 옷', def: 0.5, resist: 'all', desc: '받는 피해 -50%. 더위도 추위도 막는다.' });
+  item('ar_star', { type: 'armor', name: '별빛 옷', def: 0.56, resist: 'all', req: { lv: 34 }, fx: { int: 3, dex: 3, mpRegen: 0.5 }, desc: '받는 피해 -44%. 더위도 추위도 막는다. 지력 · 솜씨 +3, MP 회복.' });
 
   /* ── 활 ── */
   item('bw_short', { type: 'bow', name: '사냥 활', atk: 3, draw: 0.55, desc: '숲의 뿌리굴에서 찾은 활.' });
@@ -41,17 +41,17 @@
   item('ac_mp', { type: 'acc', name: '달빛 귀걸이', fx: { mpRegen: 1 }, price: 7000, desc: 'MP가 저절로 찬다.' });
   item('ac_roll', { type: 'acc', name: '바람 깃털', fx: { roll: 0.3 }, price: 4000, desc: '구르기 기력 -30%, 무적 조금 더 길게.' });
   item('ac_heart', { type: 'acc', name: '생명의 부적', fx: { regen: 1 }, desc: '가만히 있으면 체력이 조금씩 찬다.' });
-  item('ac_crown', { type: 'acc', name: '은빛 왕관', fx: { exp: 0.8, crit: 0.05 }, desc: '빛 알갱이 +80%, 치명타 +5%. 쓰고 있으면 이상하게 배가 고프다.' });
+  item('ac_crown', { type: 'acc', name: '은빛 왕관', fx: { exp: 0.8, crit: 0.05 }, desc: '빛의 정수 +80%, 치명타 +5%. 쓰고 있으면 이상하게 배가 고프다.' });
   item('ac_feather', { type: 'acc', name: '토리아의 깃털', fx: { stamina: 30, special: 0.3 }, desc: '기력 +30, 필살 게이지 +30%.' });
-  item('ac_star', { type: 'acc', name: '별의 심장', fx: { exp: 1, mpRegen: 1.5 }, desc: '스텔라가 준 부품. 빛 알갱이 두 배, MP 회복.' });
+  item('ac_star', { type: 'acc', name: '별의 심장', fx: { exp: 1, mpRegen: 1.5 }, desc: '스텔라가 준 부품. 빛의 정수 두 배, MP 회복.' });
 
   /* ── 도구 (소모 · 영구) ── */
-  item('bow', { type: 'tool', name: '활', icon: 'bow', desc: '화살을 쏜다. 멀리 있는 스위치와 눈을 맞힌다.' });
-  item('bomb', { type: 'tool', name: '폭탄', icon: 'bomb', ammo: 'bombs', desc: '금 간 벽과 바위를 부순다. 도구 버튼으로 놓는다.' });
+  item('bow', { type: 'tool', name: '활', icon: 'bow', desc: '무기 전환 키(휴대폰: 무기 단추)로 바꿔 들고 공격 키로 쏜다 — 누르고 있다 떼면 세게. 멀리 있는 스위치와 눈을 맞힌다.' });
+  item('bomb', { type: 'tool', name: '폭탄', icon: 'bomb', ammo: 'bombs', desc: '금 간 벽과 바위를 부순다. 도구 키로 놓는다.' });
   item('hook', { type: 'tool', name: '갈고리', icon: 'hook', desc: '말뚝과 나무에 걸어 틈을 건넌다. 적을 붙잡아 끌어온다.' });
   item('lantern', { type: 'tool', name: '등불', icon: 'lantern', desc: '어두운 곳을 밝히고 횃불에 불을 붙인다.' });
   item('mirror', { type: 'tool', name: '진실의 거울', icon: 'mirror', desc: '비추면 숨은 길과 혼령이 보인다.' });
-  item('rod', { type: 'tool', name: '낚싯대', icon: 'rod', desc: '물가에서 도구 버튼. 찌가 흔들리면 공격 버튼.' });
+  item('rod', { type: 'tool', name: '낚싯대', icon: 'rod', desc: '물가에서 도구 키. 찌가 흔들리면 공격 키.' });
   item('flippers', { type: 'key', name: '물갈퀴', desc: '깊은 물에서 헤엄칠 수 있다.' });
   item('glove', { type: 'key', name: '힘 장갑', desc: '무거운 돌을 들어 던진다.' });
   item('boots', { type: 'key', name: '바람 장화', desc: '구르기가 멀리 나간다. 금 간 벽에 부딪치면 흔들린다.' });
@@ -85,7 +85,7 @@
     light: { name: '흰빛', mp: 12, icon: 'light', col: '#ffffff', desc: '숨은 것을 드러내고 망자와 어둠을 기절시킨다. 흰빛의 그릇만 쓸 수 있다.' },
   };
 
-  /* ── 재능 나무: 렙업할 때마다 1점 ── */
+  /* ── 재능 나무: 경지가 오를 때마다 1점 ── */
   const SKILLS = [
     // 검술
     { id: 'sw_combo', tree: '검술', name: '네 번째 베기', cost: 1, desc: '연속 베기 마지막에 올려 베기가 붙는다.' },
@@ -134,7 +134,7 @@
   item('tome_ice', { type: 'tome', name: '얼음창 마도서', spell: 'ice', price: 6000, desc: '읽으면 얼음창을 배운다.' });
   item('tome_bolt', { type: 'tome', name: '번개 마도서', spell: 'bolt', price: 14000, desc: '읽으면 번개를 배운다.' });
 
-  /* ── 렙업 곡선: 다음 레벨까지 필요한 빛 ── */
+  /* ── 성장 곡선: 다음 위계까지 필요한 빛의 겹 ── */
   const expNext = (lv) => Math.round(18 + lv * 14 + lv * lv * 2.2);
 
   G.data = { ITEMS, SPELLS, SKILLS, FORGE, SHOPS, expNext };

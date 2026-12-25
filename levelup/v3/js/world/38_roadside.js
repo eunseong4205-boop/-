@@ -35,7 +35,7 @@
     colorful: '발명의 사당. 태엽 달린 작은 신상이 고개를 끄덕인다.', mist: '안개의 사당. 물에 반쯤 잠긴 돌. 비친 얼굴이 조금 늦게 따라온다.', amber: '메아리의 사당. 속삭이면 사당이 한 번 더 속삭인다.',
   };
   const EPITAPH = [
-    '「여기 한 사람이 잠들다. 레벨 12. 장부에는 「손실 1」.」', '「세금을 다 내고 떠났다. 남긴 것은 없다. 아이 하나를 빼고.」', '「나는 렙업하지 않았다. 대신 누군가를 업어 주었다.」',
+    '「여기 한 사람이 잠들다. 위계 12. 장부에는 「손실 1」.」', '「성광세를 다 내고 떠났다. 남긴 것은 없다. 아이 하나를 빼고.」', '「나는 경지 돌파를 하지 않았다. 대신 누군가를 업어 주었다.」',
     '「983년 겨울. 이름 대신 숫자 하나.」 — 그 밑에 누군가 손톱으로 이름을 새겨 두었다.', '「빛을 모두 바치고 색을 잃은 사람. 무덤 둘레에만 꽃이 핀다.」', '「기다리다 잠들었다. 깨우지 말 것. 올 사람이 오면 저절로 깬다.」',
   ];
   const RIDDLE = [
@@ -75,10 +75,10 @@
       const p = Wd.player; if (!p || f(this.key)) return;
       const d = U.dist(p.x, p.y, this.x, this.y);
       if (!this.foes && d < 110) {
-        this.foes = [];
+        this.foes = []; this.keepAwake = true;   // 무리가 깨어 있는 동안은 멀어져도 지켜본다 (멀리 가면 거둔다)
         const tb = OW.TABLE[this.reg] || OW.TABLE.green;
         for (let i = 0; i < this.n; i++) { const a = (i / this.n) * Math.PI * 2; const t = tb[Math.floor(U.hash(this.key + i) % tb.length)][0]; const e = G.foes.spawn(t === 'octo' ? 'slime' : t, this.x + Math.cos(a) * 30, this.y + Math.sin(a) * 20, { tier: this.tier, elite: i === 0 ? true : undefined, noElite: i !== 0 }); e.aggro = true; this.foes.push(e); }
-        G.ui.toast('몬스터 둥지다!', 'bad'); if (G.audio) G.audio.sfx('encounter');
+        G.ui.toast('뼈 무더기 사이에서 무언가 깨어난다 — 몬스터 둥지다!', 'bad'); if (G.audio) G.audio.sfx('encounter');
       }
       if (this.foes && this.foes.length && this.foes.every((e) => e.dead)) {
         S().flags[this.key] = true; this.dead = true;
@@ -86,7 +86,7 @@
         const ch = new G.props.Chest({ x: this.x, y: this.y, item: id, n, flagKey: this.key + ':chest', col: '#e8c048' }); ch.appear = 0.8; Wd.add(ch);
         G.fx.glow(this.x, this.y - 6, '#fff2a8', 18); if (G.audio) G.audio.jingle('secret'); G.ui.toast('둥지를 치웠다 — 상자가 드러났다', 'good');
       }
-      if (this.foes && d > 420) { for (const e of this.foes) if (!e.dead) e.dead = true; this.foes = null; }   // 멀리 가면 다음에 다시
+      if (this.foes && d > 420) { for (const e of this.foes) if (!e.dead) e.dead = true; this.foes = null; this.keepAwake = false; }   // 멀리 가면 다음에 다시
     }
   }
 
@@ -98,24 +98,27 @@
       if (!m.inb(x, y)) return false;
       const i = m.i(x, y), t = m.ter[i];
       if (m.hgt[i] !== hh || m.solidExtra[i] || OW.roadTiles[i] || OW.sea[i]) return false;
-      if (t === T.CLIFF || t === T.STAIRS || t === T.WATER || t === T.DEEP || t === T.LAVA || t === T.BRIDGE || t === T.CLOUD) return false;
+      if (t === T.CLIFF || t === T.STAIRS || t === T.WATER || t === T.DEEP || t === T.LAVA || t === T.BRIDGE || t === T.CLOUD || t === T.ICE) return false;
     }
-    // 이야기 자리 · 문 · 씨앗에서 떨어져
+    // 이야기 자리 · 문 · 씨앗 · 개성 지형에서 떨어져
     for (const w of m.warps || []) if (Math.abs(w.x - x0) < 10 && Math.abs(w.y - y0) < 10) return false;
+    for (const tf of OW.terrainFeatures || []) if (Math.abs(tf.x - x0) < 6 && Math.abs(tf.y - y0) < 6) return false;
     for (const sd of ST.seeds || []) if (sd.map === 'world' && Math.abs(sd.x - x0) < 5 && Math.abs(sd.y - y0) < 5) return false;
     if (OW.inTown(x0, y0, 12) || OW.inTown(x0 + w, y0 + h, 12)) return false;
     for (const s of STOPS) if (Math.abs(s.x - x0) < 13 && Math.abs(s.y - y0) < 13) return false;
     return true;
   }
-  const TYPES = [['camp', 3], ['sign', 2], ['shrine', 2], ['peddler', 1.3], ['ruin', 1.5], ['cart', 1.2], ['well', 1], ['nest', 1.6], ['riddle', 0.9], ['lookout', 0.7]];
+  // 아무 데나 튀어나오던 싸움 자리(수레 매복 · 둥지 · 폐허)는 줄이고, 쉬어 가는 자리를 남긴다 (길 밖의 이야기는 48_explore)
+  const TYPES = [['camp', 3], ['sign', 2], ['shrine', 2], ['peddler', 1.2], ['ruin', 1.1], ['cart', 0.6], ['well', 1.1], ['nest', 0.9], ['riddle', 0.9], ['lookout', 0.8]];
   function pickType(r, last) { for (let k = 0; k < 4; k++) { let s = TYPES.reduce((a, t) => a + t[1], 0) * ((r * 7919 + k * 0.37) % 1); for (const [t, w] of TYPES) { s -= w; if (s <= 0) { if (t !== last) return t; break; } } } return 'camp'; }
 
   OW.hooks.push((m) => {
+    STOPS.length = 0;
     const rnd = U.rng(9127);
     // 1) 길 따라
     let last = null;
     for (const poly of OW.roadPaths || []) {
-      let acc = 0, gap = 18 + rnd() * 16;
+      let acc = 0, gap = 30 + rnd() * 16;
       for (let k = 0; k < poly.length - 1; k++) {
         const [ax, ay] = poly[k], [bx, by] = poly[k + 1];
         const L = Math.hypot(bx - ax, by - ay); if (!L) continue;
@@ -132,21 +135,21 @@
           }
           if (!ok) continue;
           const reg = OW.regName[m.i(cx, cy)];
-          acc = 0; gap = 22 + rnd() * 14; last = type;
+          acc = 0; gap = 38 + rnd() * 22; last = type;
           STOPS.push({ type, x: cx, y: cy, reg, tier: OW.TIERS[reg] || 0, id: type + ':' + cx + ',' + cy, road: true });
         }
       }
     }
     // 2) 들판
-    const CELLW = 24;
+    const CELLW = 32;
     for (let gy = 0; gy < m.h / CELLW; gy++) for (let gx = 0; gx < m.w / CELLW; gx++) for (let tries = 0; tries < 4; tries++) {
-      if (tries === 0 && rnd() > 0.8) break;
+      if (tries === 0 && rnd() > 0.65) break;
       const cx = Math.floor(gx * CELLW + 4 + rnd() * (CELLW - 8)), cy = Math.floor(gy * CELLW + 4 + rnd() * (CELLW - 8));
       if (!m.inb(cx, cy) || OW.sea[m.i(cx, cy)]) continue;
       let nearRoad = false; for (let dy = -6; dy <= 6 && !nearRoad; dy += 2) for (let dx = -6; dx <= 6; dx += 2) if (m.inb(cx + dx, cy + dy) && OW.roadTiles[m.i(cx + dx, cy + dy)]) { nearRoad = true; break; }
       if (nearRoad) continue;
       const reg = OW.regName[m.i(cx, cy)];
-      const type = U.pick(['grove', 'stones', 'crystal', 'grave', 'nest', 'ruin', 'camp'], rnd());
+      const type = U.pick(['grove', 'grove', 'stones', 'crystal', 'grave', 'grave', 'nest', 'ruin', 'camp'], rnd());
       if (!okArea(m, cx - 3, cy - 2, 6, 5)) continue;
       STOPS.push({ type, x: cx, y: cy, reg, tier: OW.TIERS[reg] || 0, id: type + ':' + cx + ',' + cy });
       break;
@@ -207,7 +210,7 @@
             const st = S(); st.buffs = (st.buffs || []).filter((b) => b.until > st.t);
             if (k === 0) { st.buffs.push({ atk: 1.2, until: st.t + 180, col: '#ff8a5a' }); await c.say(null, '[y]힘의 축복[/] — 3분 동안 공격 +20%', { style: 'sys' }); }
             else if (k === 1) { st.buffs.push({ def: 0.8, until: st.t + 180, col: '#8ac8ff' }); await c.say(null, '[y]보호의 축복[/] — 3분 동안 받는 피해 -20%', { style: 'sys' }); }
-            else { c.exp(20 + s.tier * 40); c.heal(); await c.say(null, '[y]빛의 축복[/] — 빛 알갱이를 얻고 몸이 가벼워졌다', { style: 'sys' }); }
+            else { c.exp(20 + s.tier * 40); c.heal(); await c.say(null, '[y]빛의 축복[/] — 빛의 정수를 얻고 몸이 가벼워졌다', { style: 'sys' }); }
             if (firstTime) {
               S().shrines = (S().shrines || 0) + 1;
               if (S().shrines === 10) { S().pts = (S().pts || 0) + 2; await c.say(null, '사당 열 곳에서 빌었다. [y]성장 점수 +2[/]', { style: 'sys' }); }
@@ -232,7 +235,7 @@
           if (!f(key + ':chest')) { const tb = OW.TABLE[s.reg] || OW.TABLE.green; const t = tb[Math.floor(r * tb.length)][0]; const e = G.foes.spawn(t === 'octo' || t === 'bug' ? 'golem' : t, X + 24, Y + 10, { tier: s.tier, elite: true }); e.home = { x: e.x, y: e.y }; }
           // 밤의 폐허: 망령 기사가 선다 (밤마다 한 번, 이기면 골드 · 재료)
           if (isNight() && S().flags[key + ':night'] !== today()) { const gk = G.foes.spawn('knight', X - 24, Y + 18, { tier: Math.min(11, s.tier + 1), elite: true }); gk.name = '폐허의 망령 기사'; gk.home = { x: gk.x, y: gk.y }; const od = gk.onDie; gk.onDie = function () { if (od) od.apply(this, arguments); S().flags[key + ':night'] = today(); G.combat.spawnPickup(this.x, this.y, 'gold', 60 + s.tier * 40); if (G.data.ITEMS.m_moon) G.combat.spawnPickup(this.x, this.y, 'item', 1, s.tier >= 5 ? 'm_moon' : 'm_ore'); }; }
-          Wd.add(new P.Sign({ x: X - 30, y: Y + 14, look: 'stone', anyDir: true, text: U.pick(['무너진 기둥에 새긴 글: 「이 탑은 빛을 모으지 않았다. 사람을 모았다.」', '폐허의 초석. 「천년력 612년 — 은빛 왕국 전초기지」', '반쯤 깨진 명판. 「징수소 제' + (s.x % 90 + 10) + '호. 폐쇄.」']) }));
+          Wd.add(new P.Sign({ x: X - 30, y: Y + 14, look: 'stone', anyDir: true, text: U.pick(['무너진 기둥에 새긴 글: 「이 탑은 빛을 모으지 않았다. 사람을 모았다.」', '폐허의 초석. 「천년력 612년 — 은빛 왕국 전초기지」', '반쯤 깨진 명판. 「봉납소 제' + (s.x % 90 + 10) + '호. 폐쇄.」']) }));
           break;
         }
         case 'cart': {
@@ -284,7 +287,7 @@
         case 'stones':
           Wd.add(new P.Spot({ x: X, y: Y + 4, verb: '선돌 가운데 선다', text: async (c) => {
             await c.narr(U.pick(['선돌 여섯. 가운데 서면 발밑이 따뜻하다. 오래전 누군가 여기서 빛을 나누었다.', '선돌마다 손바닥 자국. 크기가 제각각이다. 아이 것도 있다.', '선돌 사이로 바람이 지나가며 숫자를 센다. 하나, 둘… 그리고 멈춘다.']));
-            if (!f(key)) { c.flag(key); const st = S(); st.mp = G.st.derive(st).mpMax; c.exp(15 + s.tier * 20); await c.say(null, 'MP가 가득 찼다. 빛 알갱이를 조금 얻었다.', { style: 'sys' }); }
+            if (!f(key)) { c.flag(key); const st = S(); st.mp = G.st.derive(st).mpMax; c.exp(15 + s.tier * 20); await c.say(null, 'MP가 가득 찼다. 빛의 정수를 조금 얻었다.', { style: 'sys' }); }
           } }));
           break;
         case 'crystal':

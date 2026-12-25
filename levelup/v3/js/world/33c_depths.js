@@ -27,14 +27,14 @@
     OW.clear(m, GATE.d13.x - 1, GATE.d13.y - 1, 9, 5, m.hgt[m.i(GATE.d13.x, GATE.d13.y + 2)], null);
     G.build.placeBuilding(m, { special: 'temple', tx: GATE.d13.x, ty: GATE.d13.y, w: 7, h: 2, col: '#5a7a6e', glyph: '#9ae8c8', to: 'd13', id: 'd13_gate' });
     OW.clear(m, GATE.d14.x - 2, GATE.d14.y - 2, 7, 6, m.hgt[m.i(GATE.d14.x, GATE.d14.y + 2)], null);
-    G.build.placeBuilding(m, { special: 'tower', tx: GATE.d14.x, ty: GATE.d14.y, w: 3, h: 2, col: '#6a4ab8', to: 'd14', id: 'd14_gate', cond: () => S().lv >= 28, msg: '탑 문에 새겨진 글씨: 「스물여덟 번의 렙업을 견딘 자만 오르라.」 (Lv 28 필요)' });
+    G.build.placeBuilding(m, { special: 'tower', tx: GATE.d14.x, ty: GATE.d14.y, w: 3, h: 2, col: '#6a4ab8', to: 'd14', id: 'd14_gate', cond: () => S().lv >= 28, msg: '탑 문에 새겨진 글씨: 「스물여덟 번의 각성을 견딘 자만 오르라.」 (Lv 28 필요)' });
     ST.cave(m, { x: GATE.d15.x, y: GATE.d15.y, id: 'd15_gate', to: 'd15', col: '#4a3a5a', rx: 6, ry: 3, cond: () => f('secret:d15'), msg: '금 간 바위가 입구를 막고 있다. 안에서 찬 바람이 샌다.' });
     for (const [dx, dy] of [[-4, 3], [5, 3], [-3, 5], [4, 6], [-6, 6]]) { const i = m.i(GATE.d15.x + dx, GATE.d15.y + dy); if (!m.solidExtra[i]) m.obj[i] = O.GRAVE; }
   });
   ST.onMap('world', (m, Wd) => {
     const P = G.props;
     Wd.add(new P.Sign({ x: px(GATE.d12.x - 2), y: py(GATE.d12.y + 3), text: '메아리 협곡\n「대답하지 마시오. 협곡이 대신 대답하오.」 — 메아리 암자' }));
-    Wd.add(new P.Sign({ x: px(GATE.d14.x - 2), y: py(GATE.d14.y + 3), text: '시련의 탑\n옛 징수탑을 뒤집어 세운 탑. 층마다 쌓인 빛이 사람을 시험한다.\n「꼭대기의 그림자는 너를 닮았다」' }));
+    Wd.add(new P.Sign({ x: px(GATE.d14.x - 2), y: py(GATE.d14.y + 3), text: '시련의 탑\n옛 봉납탑을 뒤집어 세운 탑. 층마다 쌓인 빛이 사람을 시험한다.\n「꼭대기의 그림자는 너를 닮았다」' }));
     // 잊힌 묘지: 폭탄으로 여는 벽
     if (!f('secret:d15')) { const cr = new P.Crack({ x: px(GATE.d15.x) + 8, y: py(GATE.d15.y) + 2 }); cr.onOpen = () => { S().flags['secret:d15'] = true; G.ui.toast('숨은 입구가 열렸다', 'gold'); }; Wd.add(cr); }
   });
@@ -75,7 +75,7 @@
     doors: [['1,3', '1,2', 'open'], ['1,2', '0,2', 'open'], ['1,2', '2,2', 'key'], ['1,2', '1,1', 'switch', 'd12:c1'], ['1,1', '0,1', 'bomb'], ['1,1', '2,1', 'switch', 'd12:c2'], ['1,1', '1,0', 'big']],
     ents: bossEnd('d12', [GATE.d12.x, GATE.d12.y + 3], async (c) => {
       c.lock(true); await c.cinema(true);
-      await c.narr('거인이 무너지며 마지막 소리를 냈다. 그것은 비명이 아니었다. 협곡이 삼 년 동안 배운 모든 목소리가, 한꺼번에, 「고마워」라고 했다.');
+      await c.narr('거인이 무너지며 마지막 소리를 냈다. 비명이 아니었다. 협곡이 삼 년 동안 주워 담은 목소리들이 한꺼번에 「고마워」 하고 터져 나왔다.');
       await c.getItem('art_meteor');
       await c.cinema(false); c.lock(false);
     }),
@@ -101,8 +101,8 @@
     doors: [['1,3', '1,2', 'open'], ['1,2', '0,2', 'open'], ['1,2', '2,2', 'key'], ['1,2', '1,1', 'switch', 'd13:plates'], ['1,1', '0,1', 'open'], ['1,1', '2,1', 'bomb'], ['1,1', '1,0', 'big']],
     ents: bossEnd('d13', [GATE.d13.x + 3, GATE.d13.y + 3], async (c) => {
       c.lock(true); await c.cinema(true);
-      await c.narr('여왕의 덩굴이 물속으로 풀려 내려갔다. 그 아래, 가라앉은 징수탑의 꼭대기가 드러났다. 탑 안에서 누군가의 빛이 아직 깜박이고 있었다. 30년 된 빛. 아이 하나 몫.');
-      await c.say('toria', '…찍. 이거, 유나 동생 거야. 탑이 아직도 안고 있었어.', { face: 'sad' });
+      await c.narr('여왕의 덩굴이 물속으로 풀려 내려갔다. 그 아래, 가라앉은 봉납탑의 꼭대기가 드러났다. 탑 안에서 누군가의 빛이 아직 깜박이고 있었다. 30년 된 빛. 아이 하나 몫.');
+      await c.say('toria', '…이거, 유나 동생 거야. 탑이 아직도 놓지 않고 안고 있었어.', { face: 'sad' });
       await c.getItem('ac_phoenix');
       await c.cinema(false); c.lock(false);
     }),
@@ -112,7 +112,7 @@
   let W14n = 0;
   const W14 = (list) => ({ solve: { type: 'clear', flag: 'd14:f' + (++W14n), msg: W14n + '층을 버텼다 — 위층 계단이 열렸다' }, respawn: false, foes: list, props: [['torch', 3, 3, { lit: true }], ['torch', 16, 3, { lit: true }], ['torch', 3, 11, { lit: true }], ['torch', 16, 11, { lit: true }]] });
   def('d14', {
-    name: '시련의 탑', sub: '뒤집어 세운 징수탑', pal: 'purple', music: 'boss', tier: 8, floor: T.MIRROR, wall: 'castle', shape: 'round', ambient: 'motes', sconce: 'rgba(200,160,255,0.24)',
+    name: '시련의 탑', sub: '뒤집어 세운 봉납탑', pal: 'purple', music: 'boss', tier: 8, floor: T.MIRROR, wall: 'castle', shape: 'round', ambient: 'motes', sconce: 'rgba(200,160,255,0.24)',
     start: ['0,5', 9, 11],
     exit: { at: ['0,5', 9, 13], to: 'world', tx: GATE.d14.x + 1, ty: GATE.d14.y + 3 },
     pos: { '0,5': [0, 8], '0,4': [0, 6], '0,3': [0, 4], '0,2': [0, 2], '0,1': [0, 0] },
@@ -140,24 +140,24 @@
 
   /* ───────── d15 잊힌 묘지 ───────── */
   def('d15', {
-    name: '잊힌 묘지', sub: '장부에서 지워진 사람들', pal: 'black', music: 'dread', tier: 8, floor: T.STONE, wall: 'castle', shape: 'cave', ambient: 'motes', dark: 0.9, darkCol: 'rgba(6,4,12,1)', decor: [O.GRAVE, O.BONES, O.GRAVE, O.RUBBLE], decorRate: 0.12,
+    name: '잊힌 묘지', sub: '명부에서 지워진 사람들', pal: 'black', music: 'dread', tier: 8, floor: T.STONE, wall: 'castle', shape: 'cave', ambient: 'motes', dark: 0.9, darkCol: 'rgba(6,4,12,1)', decor: [O.GRAVE, O.BONES, O.GRAVE, O.RUBBLE], decorRate: 0.12,
     start: ['1,3', 9, 11],
     exit: { at: ['1,3', 9, 13], to: 'world', tx: GATE.d15.x, ty: GATE.d15.y + 2 },
-    floors: { '1,3': '묘지 입구', '0,2': '이름 없는 무덤', '1,2': '이름 없는 무덤', '2,2': '이름 없는 무덤', '0,1': '지워진 장부', '1,1': '지워진 장부', '1,0': '잊힌 왕의 방' },
+    floors: { '1,3': '묘지 입구', '0,2': '이름 없는 무덤', '1,2': '이름 없는 무덤', '2,2': '이름 없는 무덤', '0,1': '지워진 명부', '1,1': '지워진 명부', '1,0': '잊힌 왕의 방' },
     rooms: {
       '1,3': { props: [['torch', 4, 4], ['torch', 15, 4], ['sign', 9, 9, { text: '묘비들에 이름이 없다. 대신 숫자가 적혀 있다.\n「허용 손실 #4,112」 「허용 손실 #4,113」 …' }]], foes: [['bat', 6, 6], ['bat', 13, 6]] },
       '1,2': { solve: { type: 'torches', flag: 'd15:torch', msg: '등잔이 모두 켜지자 무덤 하나가 열렸다' }, props: [['torch', 3, 3], ['torch', 16, 3], ['torch', 3, 11], ['torch', 16, 11]], foes: [['ghost', 9, 7], ['hollow', 5, 6]] },
-      '0,2': { props: [['veil', 18, 7, { cells: [[18, 6], [18, 7], [18, 8], [19, 6], [19, 7], [19, 8]] }], ['chest', 5, 7, { item: 'key_small' }]], foes: [['ghost', 10, 5], ['ghost', 10, 9]] },
+      '0,2': { props: [['veil', 18, 7, { cells: [[18, 6], [18, 7], [18, 8], [19, 6], [19, 7], [19, 8]] }], ['veil', 9, 1, { cells: [[9, -1], [10, -1], [9, 0], [10, 0], [9, 1], [10, 1]] }], ['chest', 5, 7, { item: 'key_small' }]], foes: [['ghost', 10, 5], ['ghost', 10, 9]] },
       '2,2': { props: [['chest', 9, 7, { item: 'tome_meteor' }], ['spot', 4, 4, { verb: '무덤을 들여다본다', text: '작은 무덤. 숫자 대신 이름이 긁혀 있다. 「유안」. 누군가 몰래 새겨 넣었다.' }]], foes: [['hollow', 6, 9], ['hollow', 13, 9], ['shade', 9, 5]] },
-      '1,1': { solve: { type: 'clear' }, props: [['chest', 9, 6, { item: 'key_big', big: true, hidden: true }], ['spot', 15, 4, { verb: '장부를 읽는다', text: async (c) => { await c.narr('불에 그을린 장부. 「허용 손실」 칸이 끝없이 이어진다. 한 장 한 장, 이름을 지우고 숫자를 쓴 흔적.'); await c.narr('맨 마지막 장에만 이름이 남아 있었다. 지우다 만 것처럼. [w]세린[/]. 그 옆에 다른 손글씨: 「이 칸은 내가 지우지 못한다. — K」'); } }]], foes: [['knight', 5, 5], ['knight', 14, 5], ['hollow', 9, 10]] },
+      '1,1': { solve: { type: 'clear' }, props: [['chest', 9, 6, { item: 'key_big', big: true, hidden: true }], ['spot', 15, 4, { verb: '기록부를 읽는다', text: async (c) => { await c.narr('불에 그을린 기록부. 「허용 손실」 칸이 끝없이 이어진다. 한 장 한 장, 이름을 지우고 숫자를 쓴 흔적.'); await c.narr('맨 마지막 장에만 이름이 남아 있었다. 지우다 만 것처럼. [w]세린[/]. 그 옆에 다른 손글씨: 「이 칸은 내가 지우지 못한다. — K」'); } }]], foes: [['knight', 5, 5], ['knight', 14, 5], ['hollow', 9, 10]] },
       '0,1': { props: [['chest', 9, 6, { item: 'heartpiece' }], ['torch', 4, 4], ['torch', 15, 4]], foes: [['shade', 6, 8], ['shade', 13, 8]] },
       '1,0': { boss: true, props: [['torch', 3, 3, { lit: true }], ['torch', 16, 3, { lit: true }], ['torch', 3, 11, { lit: true }], ['torch', 16, 11, { lit: true }], ['boss', 9, 5, { type: 'forgotking' }]] },
     },
     doors: [['1,3', '1,2', 'open'], ['1,2', '0,2', 'open'], ['1,2', '2,2', 'key'], ['1,2', '1,1', 'switch', 'd15:torch'], ['0,2', '0,1', 'wall'], ['1,1', '1,0', 'big']],
     ents: bossEnd('d15', [GATE.d15.x, GATE.d15.y + 3], async (c) => {
       c.lock(true); await c.cinema(true); c.music('requiem');
-      await c.narr('잊힌 왕의 갑옷 안에서 종이 한 장이 떨어졌다. 징수탑 설계도의 첫 장이었다. 설계자 서명란: 「아우룸」.');
-      await c.say('toria', '………찍. 초대 챔피언이… 탑을 설계했어?', { face: 'shock' });
+      await c.narr('잊힌 왕의 갑옷 안에서 종이 한 장이 떨어졌다. 봉납탑 설계도의 첫 장이었다. 설계자 서명란: 「아우룸」.');
+      await c.say('toria', '………초대 챔피언이… 탑을 설계했어?', { face: 'shock' });
       await c.narr('뒷면에 작은 글씨. 「빛을 모으면 흑점이 온다. 알면서 모았다. 한 사람이 다 짊어지면 나머지는 살 수 있으니까. — 그 한 사람이 매번 다른 사람이 될 줄은 몰랐다.」');
       c.flag('aurum_tower');
       await c.getItem('bw_dawn');
@@ -172,7 +172,7 @@
     { id: 'sec_red', region: 'red', x: 60, y: 184, name: '식지 않는 굴', how: 'heat', loot: [['art_triple'], ['heartpiece']], foes: [['wisp', 5, 5], ['wisp', 10, 5], ['golem', 7, 7]], msg: '안에서 뿜어 나오는 열기에 숨이 막힌다. 방열복이 있어야 한다.' },
     { id: 'sec_blue', region: 'blue', x: 206, y: 222, name: '밀물 동굴', how: 'swim', loot: [['bw_dragon'], ['heartpiece']], foes: [['octo', 5, 6], ['crab', 10, 6]], msg: '동굴 입구가 물에 잠겨 있다. 헤엄칠 수 있어야 한다.' },
     { id: 'sec_yellow', region: 'yellow', x: 292, y: 164, name: '모래에 묻힌 방', how: 'bomb', loot: [['sw_moon'], ['heartpiece']], foes: [['worm', 5, 6], ['bandit', 10, 6]], note: '폭탄에 모래 벽이 무너지고, 묻혀 있던 방이 드러났다.' },
-    { id: 'sec_white', region: 'white', x: 44, y: 44, name: '얼어붙은 천문대', how: 'bomb', loot: [['tome_meteor'], ['heartpiece']], foes: [['icewisp', 5, 5], ['icewisp', 10, 5], ['golem', 7, 7]], note: '얼음벽이 깨지자 둥근 천문대가 나타났다. 망원경이 별 하나를 가리킨 채 얼어 있다.' },
+    { id: 'sec_white', region: 'white', x: 30, y: 46, name: '얼어붙은 천문대', how: 'bomb', loot: [['tome_meteor'], ['heartpiece']], foes: [['icewisp', 5, 5], ['icewisp', 10, 5], ['golem', 7, 7]], note: '얼음벽이 깨지자 둥근 천문대가 나타났다. 망원경이 별 하나를 가리킨 채 얼어 있다.' },
     { id: 'sec_gray', region: 'gray', x: 40, y: 124, name: '고철 금고', how: 'bomb', loot: [['ac_vamp'], ['heartpiece']], foes: [['drone', 5, 5], ['drone', 10, 5]], note: '폭탄에 녹슨 철문이 떨어져 나갔다. 은빛 왕국 시대의 금고다.' },
     { id: 'sec_black', region: 'black', x: 292, y: 70, name: '삼킨 자의 무덤', how: 'abyss', loot: [['sw_void']], foes: [['shade', 5, 5], ['shade', 10, 5], ['hollow', 7, 7]], msg: '문이 열리지 않는다. 문에 새겨진 글씨: 「어둠을 셋 이상 들여다본 자만」.' },
     { id: 'sec_purple', region: 'purple', x: 110, y: 120, name: '거울 뒤 서재', how: 'mirror', loot: [['ac_combo'], ['heartpiece']], foes: [['mage', 5, 5], ['ghost', 10, 5]], msg: '그냥 바위벽이다. …아닌가? 무언가 비치는 것 같다.' },

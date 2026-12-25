@@ -1,6 +1,6 @@
 /* 제6장 「천년제」 — 하늘섬 무지개 · 천년제 · 무지개 서커스 · 구름 투기장 · 도장 모으기 · 구름 신전 · 봉헌식
    구름고래를 타고 온 흰빛. 대륙의 모든 색이 모인 축제에서 지금까지 만난 사람들을 다시 만난다.
-   크로마 위원장의 부탁(구름 신전의 불씨) → 광대 롤로의 비밀(무지개 기둥은 가장 큰 징수탑) →
+   크로마 위원장의 부탁(구름 신전의 불씨) → 광대 롤로의 비밀(무지개 기둥은 가장 큰 봉납탑) →
    봉헌식 밤, 그라우스의 반란 → 모두가 보는 앞에서 흰빛이 깨어난다 → 카이론 → 세 사람이 손을 내민다(두 번째 길이 굳는다) */
 (function () {
   'use strict';
@@ -27,7 +27,7 @@
       if (!f('c6_finale')) return { text: '봉헌식이 시작된다. 준비되면 크로마 위원장에게.', map: 'world', x: RX(179), y: RY(23) };
       return { text: '북쪽 설산 화이트로. 힘 장갑으로 바위 고개를 연다.', map: 'world', x: OW.towns.white.x + 16, y: OW.towns.white.y + 12 };
     } });
-  ST.closedMsg.white = '북쪽 설산 고개는 바위와 눈보라로 막혀 있어. 무거운 바위를 들 힘이 있으면 모를까… 찍.';
+  ST.closedMsg.white = '북쪽 설산 고개는 바위와 눈보라로 막혀 있어. 무거운 바위를 들 힘이 있으면 모를까…';
 
   /* ───────── 이야기용 물건 ───────── */
   const item = (id, o) => { G.data.ITEMS[id] = Object.assign({ id, price: 0, desc: '' }, o); };
@@ -70,7 +70,7 @@
     for (let i = 0; i < 7; i++) { const x = 8 + i * (w - 16) / 6, y = 6 + Math.abs(i - 3) * 3; b.vline(Math.round(x), y, y + 14, '#6a4424'); poly(b, [[x + 1, y], [x + 9, y + 3], [x + 1, y + 6]], fl[i]); }
     return { c: X.outline(b.put(), OUT), W: w, H: h, footH: 2 * TS, door: true };
   };
-  B.SPECIAL.pillar = function (o) { // 무지개 기둥: 가장 큰 징수탑. 고리 일곱 개
+  B.SPECIAL.pillar = function (o) { // 무지개 기둥: 가장 큰 봉납탑. 고리 일곱 개
     const w = 3 * TS, h = 156, b = X.brush(w, h);
     const C = R(o.broken ? '#8a8494' : '#e8e0f0');
     const rings = ['#ff5a5a', '#ffb84a', '#ffe85a', '#6ae07a', '#5ab8ff', '#6a6aff', '#c87aff'];
@@ -139,7 +139,7 @@
     ST.house(m, { id: 'r_circus', region: 'rainbow', special: 'bigtent', tx: X0 + 1, ty: Y0 + 1, w: 8, h: 4, name: '무지개 서커스',
       room: { w: 20, h: 13, floor: T.RUG, music: 'rainbow', rug: [5, 4, 10, 6], furn: [['bench', 3, 10], ['bench', 7, 10], ['bench', 12, 10], ['bench', 16, 10], ['barrel', 1, 3], ['crate', 18, 3], ['lamp', 4, 3], ['lamp', 15, 3], ['painting', 9, 1, { wall: true, v: '#e8465a', text: '서커스 포스터. 「광대 롤로의 무지개 곡예! 색이 없는 광대가 색을 보여 드립니다」' }]] } });
     ST.house(m, { id: 'r_hall', region: 'rainbow', style: 'rainbow', tx: X0 + 26, ty: Y0 + 1, w: 7, h: 4, name: '천년제 위원회', sign: 'bar',
-      room: { w: 16, h: 11, floor: T.CARPET, music: 'rainbow', rug: [5, 4, 6, 4], furn: [['desk', 7, 3, { text: '크로마 위원장의 책상. 봉헌식 순서표. 맨 아래 줄: 「흰빛의 손님 — 불씨 점화」.' }], ['shelf', 1, 2], ['shelf', 14, 2], ['table', 3, 7], ['chair', 2, 8], ['chair', 5, 8], ['plant', 1, 9], ['plant', 14, 9], ['painting', 11, 1, { wall: true, v: '#ffb84a', text: '천 년 전 아우룸의 초상. 금빛 머리 소년이 불씨를 들고 있다. 소년의 눈이 이상하게 슬프다.' }]] } });
+      room: { w: 16, h: 11, floor: T.CARPET, music: 'rainbow', rug: [5, 4, 6, 4], furn: [['desk', 7, 3, { text: '크로마 위원장의 책상. 봉헌식 순서표. 맨 아래 줄: 「순백의 손님 — 불씨 점화」.' }], ['shelf', 1, 2], ['shelf', 14, 2], ['table', 3, 7], ['chair', 2, 8], ['chair', 5, 8], ['plant', 1, 9], ['plant', 14, 9], ['painting', 11, 1, { wall: true, v: '#ffb84a', text: '천 년 전 아우룸의 초상. 금빛 머리 소년이 불씨를 들고 있다. 소년의 눈이 이상하게 슬프다.' }]] } });
     ST.house(m, { id: 'rb_inn', region: 'rainbow', style: 'rainbow', tx: X0 + 2, ty: Y0 + 16, w: 6, h: 4, name: '구름 베개 여관', sign: 'inn',
       room: { w: 14, h: 10, floor: T.WOOD, music: 'calm', rug: [4, 5, 6, 3], furn: [['counter', 2, 3, { v: 3, bw: 44, bh: 10 }], ['table', 8, 5], ['chair', 7, 6], ['chair', 10, 6], ['bed2', 12, 3, { v: '#ff8ab0' }], ['bed2', 12, 6, { v: '#8ab8ff' }], ['plant', 1, 8]] } });
     ST.house(m, { id: 'r_shop', region: 'rainbow', style: 'rainbow', tx: X0 + 10, ty: Y0 + 17, w: 5, h: 4, name: '구름 잡화', sign: 'shop',
@@ -184,7 +184,7 @@
     const P = G.props;
     Wd.add(new P.Waystone({ x: px(RT.plaza.x + 3), y: py(RT.plaza.y + 3), wid: 'w_rainbow', name: '하늘섬 무지개' }));
     Wd.add(new P.Waystone({ x: px(TEMPLE.x + 7), y: py(TEMPLE.y + 3), wid: 'w_temple', name: '구름 신전' }));
-    Wd.add(new P.Sign({ x: px(RX(165)), y: py(RY(26)), text: '천년제 — 제1000회\n「천 년 전 오늘, 흰빛이 전쟁을 끝냈다」\n봉헌식: 축제 마지막 밤, 무지개 기둥 앞' }));
+    Wd.add(new P.Sign({ x: px(RX(165)), y: py(RY(26)), text: '천년제 — 제1000회\n「천 년 전 오늘, 태초의 여명이 전쟁을 끝냈다」\n봉헌식: 축제 마지막 밤, 무지개 기둥 앞' }));
     Wd.add(new P.Sign({ x: px(TEMPLE.x + 6), y: py(TEMPLE.y + 2), text: '구름 신전\n「바람을 거스르지 마라. 바람에 실려라.」' }));
     // 노점 팻말: 노점 앞이 막혔으면(투기장 담 · 집) 위나 옆 빈칸에
     const signAt = (bo) => [[bo.tx + 1, bo.ty + 1, 2], [bo.tx + 1, bo.ty - 1, 0], [bo.tx - 1, bo.ty, 0], [bo.tx + 3, bo.ty + 1, 2]].find(([x, y]) => m.inb(x, y) && !m.blocked(x, y)) || [bo.tx + 1, bo.ty + 1, 2];
@@ -246,8 +246,8 @@
   async function chromaFirst(c, n) {
     c.lock(true);
     await c.cinema(true);
-    await c.say(n, '어서 와요, 흰빛의 손님! 나는 크로마. 천년제 준비 위원장이에요. 사십 년째 이 일을 하고 있지요.', { face: 'happy' });
-    await c.say(n, '천 년 전 오늘, 초대 챔피언 아우룸께서 흰빛으로 색 전쟁을 끝내셨어요. 천년제는 그날을 기리는 축제예요.', { face: 'normal' });
+    await c.say(n, '어서 와요, 백광의 손님! 나는 크로마. 천년제 준비 위원장이에요. 사십 년째 이 일을 하고 있지요.', { face: 'happy' });
+    await c.say(n, '천 년 전 오늘, 초대 챔피언 아우룸께서 성광으로 색 전쟁을 끝내셨어요. 천년제는 그날을 기리는 축제예요.', { face: 'normal' });
     await c.say(n, '축제 마지막 밤에는 [y]봉헌식[/]을 해요. 모두가 광장 무지개 기둥 앞에 모여서, 한 해 동안 얻은 빛을 조금씩 바치지요. 흑점을 막는 방패가 되도록.', { face: 'normal' });
     await c.say('toria', '찍… 바친다고요? 탑에서 빨아 가는 거랑 뭐가 달라요?', { face: 'think' });
     await c.say(n, '…스스로 바치는 거랑 빼앗기는 건 다르잖아요. 그렇게 믿고 사십 년을 살았어요.', { face: 'sad' });
@@ -264,10 +264,10 @@
     await c.say(n, '불씨…! 정말로 가져왔군요. 천 년 동안 폭풍새가 지키던 걸.', { face: 'shock' });
     c.flag('c6_ember');
     if (f('c6_rolo')) {
-      await c.say('toria', '위원장님. 롤로 아저씨가 그랬어요. 무지개 기둥은… 탑이라고. 제일 큰 징수탑이라고.', { face: 'sad' });
+      await c.say('toria', '위원장님. 롤로 아저씨가 그랬어요. 무지개 기둥은… 그냥 탑이 아니래요. 대륙에서 제일 큰 봉납탑이라고.', { face: 'sad' });
       await c.say(n, '…롤로가.', { face: 'sad' });
-      await c.say(n, '기둥이 빛을 모으는 건 맞아요. 하지만 한 사람한테서 조금씩이에요. 백 명이 조금씩 내면, 한 명도 쓰러지지 않아요. 그게 계산이에요. 카이론 님의 계산.', { face: 'normal' });
-      await c.say(n, '작년 예행연습 때… 롤로는 쓰러졌지요. 계산에 없던 일이었어요. 나는 그 뒤로 계산을 한 번도 다시 해 보지 않았어요.', { face: 'sad' });
+      await c.say(n, '기둥이 빛을 모으는 건 맞아요. 하지만 한 사람한테서 조금씩이에요. 백 명이 조금씩 내면, 한 명도 쓰러지지 않아요. 그게 원리예요. 카이론 님이 짜신 거예요.', { face: 'normal' });
+      await c.say(n, '작년 예행연습 때… 롤로는 쓰러졌지요. 아무도 예상 못 한 일이었어요. 나는 그 뒤로 그 숫자들을 한 번도 다시 들여다보지 않았어요.', { face: 'sad' });
     }
     await c.say(n, '봉헌식은 오늘 밤이에요. 준비되면 다시 말을 걸어요. 불씨를 기둥에 넣을지 말지는… 그때 당신이 정해요.', { face: 'closed' });
     c.lock(false);
@@ -279,7 +279,7 @@
     // 이야기가 먼저: 크로마를 만난 뒤라면 곡예보다 분장 뒤 이야기부터 (풍선 사냥은 언제든 다시)
     if (!f('c6_rolo') && f('c6_chroma')) { await roloSecret(c, n); return; }
     if (!f('c6_rolo_show')) {
-      await c.say(n, '어서 오세요, 어서 오세요! 색이 없는 광대, 롤로의 무지개 곡예! 오늘의 손님은… 오, 흰빛이시군!', { face: 'happy' });
+      await c.say(n, '어서 오세요, 어서 오세요! 색이 없는 광대, 롤로의 무지개 곡예! 오늘의 손님은… 오, 여명의 손님이시군!', { face: 'happy' });
       await c.say(n, '오늘의 순서는 [y]풍선 사냥[/]! 천막 안에 풍선 여덟 개가 춤을 춰요. 스무 초 안에 여섯 개를 활로 터뜨리면 박수 갈채!', { face: 'happy' });
       if (!(await c.confirm('풍선 사냥에 도전할까?', '도전한다', '나중에'))) return;
       const won = await balloonGame(c, n);
@@ -288,7 +288,7 @@
       await c.say(n, '브라보! 브라보! …이런 박수, 오랜만이네.', { face: 'happy' });
       await c.getItem('heartpiece');
     }
-    await c.say(n, ST.lines({ c6: f('c6_rolo') ? '불씨를 넣을지 말지는 당신 몫이에요. 광대는 웃기만 해요. 울어야 할 때도.' : '크로마 위원장님은 좋은 분이에요. 좋은 사람도 나쁜 계산을 해요.', c7: '거울을 봤어요. 얼굴에 색이 있어요. 칠하지 않은 색이. 아침마다 봐요. 매일 봐요.' }), { face: 'smile' });
+    await c.say(n, ST.lines({ c6: f('c6_rolo') ? '불씨를 넣을지 말지는 당신 몫이에요. 광대는 웃기만 해요. 울어야 할 때도.' : '크로마 위원장님은 좋은 분이에요. 좋은 사람도 나쁜 결정을 해요.', c7: '거울을 봤어요. 얼굴에 색이 있어요. 칠하지 않은 색이. 아침마다 봐요. 매일 봐요.' }), { face: 'smile' });
   } });
   class Balloon extends G.ent.Ent {
     constructor(o) { super(Object.assign({ kind: 'balloon', solid: false, bw: 1, bh: 1 }, o)); this.bx = this.x; this.by = this.y; this.ph = Math.random() * 6; }
@@ -329,14 +329,14 @@
     c.lock(true);
     await c.cinema(true);
     c.music('sad');
-    await c.say(n, '…흰빛. 잠깐 천막 뒤로 와요. 분장 지우는 거 보여 줄게요.', { face: 'normal' });
+    await c.say(n, '…순백의 손님. 잠깐 천막 뒤로 와요. 분장 지우는 거 보여 줄게요.', { face: 'normal' });
     await c.narr('롤로가 젖은 수건으로 얼굴을 닦았다. 빨강, 노랑, 파랑이 지워지고 — 그 아래는 회색이었다.\n잿빛도 아니고 은빛도 아닌, 비 온 뒤 보도블록 같은 회색.');
     await c.say(n, '작년 봉헌식 예행연습. 기둥 앞에 제일 가까이 서 있었어요. 광대니까, 제일 앞에서 웃어야 하니까.', { face: 'sad' });
-    await c.say(n, '기둥이 빛을 빨아들였어요. 사람들한테서 조금씩. …나한테서는 조금이 아니었어요. 계산이 틀렸대요. 기둥 옆자리는 원래 비워 둬야 했대요.', { face: 'sad' });
-    await c.say(n, '무지개 기둥은 장식이 아니에요. [r]대륙에서 제일 큰 징수탑[/]이에요. 봉헌식 날 밤에만 제대로 켜지는.', { face: 'angry' });
-    await c.say('toria', '찍… 그럼 불씨를 넣으면…', { face: 'shock' });
+    await c.say(n, '기둥이 빛을 빨아들였어요. 사람들한테서 조금씩. …나한테서는 조금이 아니었어요. 어른들 예상이 틀렸대요. 기둥 옆자리는 원래 비워 둬야 했대요.', { face: 'sad' });
+    await c.say(n, '무지개 기둥은 장식이 아니에요. [r]대륙에서 제일 큰 봉납탑[/]이에요. 봉헌식 날 밤에만 본색을 드러내는.', { face: 'angry' });
+    await c.say('toria', '그럼… 오늘 밤 불씨를 넣으면…', { face: 'shock' });
     await c.say(n, '기둥이 깨어나요. 천 년 치 불씨로. 그날 밤 광장에 선 모두한테서 빛을 모아서 — 어디론가 보내요. 천년성으로.', { face: 'sad' });
-    await c.say(n, '광대가 이런 말 하면 아무도 안 믿어요. 그래서 당신한테 해요. 당신은 흰빛이니까. 모두가 당신을 보니까.', { face: 'normal' });
+    await c.say(n, '광대가 이런 말 하면 아무도 안 믿어요. 그래서 당신한테 해요. 당신은 순백의 빛이니까. 모두가 당신을 보니까.', { face: 'normal' });
     const k = await c.choice('롤로에게 뭐라고 할까?', [
       { t: '「불씨를 기둥에 넣지 않을게요.」', tag: 'dawn', sub: '약속한다.' },
       { t: '「위원장님께 먼저 여쭤볼게요.」', tag: 'order', sub: '정해진 길로 확인한다.' },
@@ -348,7 +348,7 @@
     c.music('rainbow');
     await c.cinema(false);
     c.lock(false);
-    c.journal('광대 롤로가 분장을 지웠다. 얼굴이 회색이었다. 무지개 기둥은 대륙에서 가장 큰 징수탑이라고 했다.');
+    c.journal('광대 롤로가 분장을 지웠다. 얼굴이 회색이었다. 무지개 기둥은 대륙에서 가장 큰 봉납탑이라고 했다.');
   }
 
   /* ───────── 도장 노점 일곱 ───────── */
@@ -356,7 +356,7 @@
   const bp = (id) => { const b = boothAt(id); return { x: b.tx + 3, y: b.ty }; };
   // 빨강: 볼칸의 「망치 한 방」 (눈금 맞추기)
   ST.person('world', { id: 'volkan', x: bp('red').x, y: bp('red').y, dir: 'left', when: festival, mark: () => (!f('stamp:red') ? '♪' : null), talk: async (c, n) => {
-    await c.say(n, f('stamp:red') ? '또 왔냐. 망치질은 하루에 천 번이다. 모자라.' : ST.lines({ c6: '오, 녀석! 에벨린 누님 손주! 망치 한 방 해 봐라. 종을 울리면 빨강 도장이다.' }), { face: 'happy' });
+    await c.say(n, f('stamp:red') ? '또 왔냐. 망치질이 아직 모자라.' : ST.lines({ c6: '오, 녀석! 에벨린 누님 손주! 망치 한 방 해 봐라. 종을 울리면 빨강 도장이다.' }), { face: 'happy' });
     if (f('stamp:red')) return;
     if (!(await c.confirm('망치 한 방 (10골드). 흔들리는 눈금이 가운데 올 때 공격 버튼!', '한다', '안 한다'))) return;
     if (S().gold < 10) { await c.say(n, '돈이 없으면 망치도 없다. 공짜는… 이건 골디 대사지.', { face: 'smirk' }); return; }
@@ -367,7 +367,7 @@
   } });
   // 주황: 골디의 「행운의 수레바퀴」
   ST.person('world', { id: 'goldy', x: bp('orange').x, y: bp('orange').y, dir: 'left', when: festival, mark: () => (!f('stamp:orange') ? '♪' : null), talk: async (c, n) => {
-    const k = await c.choice(f('stamp:orange') ? '또 돌리나? 공짜는 없어.' : '흰빛 아닌가. 축제에 금화왕이 없으면 되나. 수레바퀴 한 번 100골드. 돌리면 주황 도장.', ['돌린다 (100골드)', '그만둔다'], { who: 'goldy', name: '금화왕 골디' });
+    const k = await c.choice(f('stamp:orange') ? '또 돌리나? 공짜는 없어.' : '백광의 아이 아닌가. 축제에 금화왕이 없으면 되나. 수레바퀴 한 번 100골드. 돌리면 주황 도장.', ['돌린다 (100골드)', '그만둔다'], { who: 'goldy', name: '금화왕 골디' });
     if (k !== 0) return;
     if (S().gold < 100) { await c.say(n, '빈 지갑으론 행운도 안 온다.', { face: 'smirk' }); return; }
     c.gold(-100); c.sfx('spin');
@@ -382,15 +382,15 @@
   // 노랑: 야나의 「별자리 퀴즈」
   ST.person('world', { id: 'yana', x: bp('yellow').x, y: bp('yellow').y, dir: 'left', when: festival, mark: () => (!f('stamp:yellow') ? '♪' : null), talk: async (c, n) => {
     if (f('stamp:yellow')) { await c.say(n, '모래바다 별은 여기서도 보여. 저기, 맨 동쪽. 저게 우리 엄마 별이야.', { face: 'smile' }); return; }
-    await c.say(n, '어, 흰빛! 사막 밖에서 보니까 이상하다. 나 별자리 퀴즈 노점 해. 세 문제 다 맞히면 노랑 도장!', { face: 'happy' });
+    await c.say(n, '어, 하얀 아이! 사막 밖에서 보니까 이상하다. 나 별자리 퀴즈 노점 해. 세 문제 다 맞히면 노랑 도장!', { face: 'happy' });
     if (!(await c.confirm('퀴즈를 풀까?', '푼다', '나중에'))) return;
     const Q = [
       ['첫 번째! 블루 대도서관 옥타비오 관장님의 다리는 몇 개?', ['여섯', '여덟', '열'], 1],
       ['두 번째! 금화왕 골디의 입버릇은?', ['「돈이 최고야」', '「공짜는 없어」', '「계산은 끝났다」'], 1],
-      ['세 번째! 토리아의 레벨은 몇?', ['9', '19', '99'], 0],
+      ['세 번째! 토리아의 위계는 몇?', ['9', '19', '99'], 0],
     ];
     for (const [q, opts, ans] of Q) { const k = await c.choice(q, opts, { who: 'yana', name: '야나' }); if (k !== ans) { await c.say(n, '땡! 모래바다에선 틀리면 길을 잃어. 다시 와!', { face: 'smirk' }); return; } c.sfx('clickspot'); }
-    await c.say('toria', '찍! 세 번째 문제는 반칙이야! …맞혀 줘서 고마워.', { face: 'blush' });
+    await c.say('toria', '아, 세 번째 문제는 반칙이야! …그래도 맞혀 줘서 고마워.', { face: 'blush' });
     await c.say(n, '다 맞혔어! 역시 길잡이가 데려간 손님이야.', { face: 'happy' });
     await stamp(c, boothAt('yellow'));
   } });
@@ -441,14 +441,14 @@
     const t0 = S().t;
     const won = await targetGame(c, { n: 5, need: 5, sec: 15, x0: px(bp('violet').x - 4), y0: py(bp('violet').y + 3), dx: 2 * TS, dy: TS, spellOnly: true, lantern: true, title: '등불 과녁', sub: '마법으로만 · 15초' });
     const dt = S().t - t0;
-    if (!won) { await c.say(n, '거봐. 흰빛도 마법은 공부해야 해.', { face: 'smirk' }); return; }
+    if (!won) { await c.say(n, '거봐. 백광의 주인도 마법은 공부해야 해.', { face: 'smirk' }); return; }
     if (dt < 9.4) { await c.say(n, dt.toFixed(1) + '초…?! 또?! …이번엔 인정 안 해. 다음에 또 해.', { face: 'shock' }); c.bond('viola', 1); c.flag('viola_lost2'); }
     else await c.say(n, dt.toFixed(1) + '초. 내 기록은 못 깼네. 흥. 도장은 줄게.', { face: 'smile' });
     await stamp(c, boothAt('violet'));
   } });
   // 베르나 · 카렐: 투기장에 숨어 있다
   ST.person('r_arena', { id: 'berna', x: 3, y: 5, dir: 'right', when: () => festival() && !f('c6_kids'), mark: () => (f('c6_kids_q') ? '!' : null), talk: async (c, n) => {
-    await c.say(n, '어?! 형' + (S().gender === 'girl' ? '… 아니 언니' : '') + '!! 여기서 뭐 해? 우리? 우린… 견학 중이야!', { face: 'shock' });
+    await c.say(n, '어?! ' + (S().gender === 'girl' ? '언니' : '오빠') + '!! 여기서 뭐 해? 우리? 우린… 견학 중이야!', { face: 'shock' });
     await c.say('karel', '베르나가 투기장 보자고 했어. 나는 말렸어. 진짜야.', { face: 'normal' });
     await c.say(n, '거짓말! 카렐이 먼저 뛰었어! …그런데 형, 투기장 나가? 나가면 나 응원할게! 목검 들고!', { face: 'happy' });
     if (f('c6_kids_q')) { await c.say('toria', '찍. 마리엔 아줌마가 울기 직전이야. 초록 노점으로 돌아가.', { face: 'angry' }); await c.say(n, '…힝. 알았어. 대신 형 시합은 꼭 볼 거야!', { face: 'sad' }); c.flag('c6_kids'); }
@@ -496,7 +496,9 @@
     for (let r = 0; r < rounds.length && !lost; r++) {
       const R0 = rounds[r];
       c.lock(true);
-      p.x = C0.x; p.y = C0.y + 40; p.dir = 'up';
+      // 판마다 출발선으로 걸어간다 (예전엔 출발선으로 순간 이동했다)
+      if (U.dist(p.x, p.y, C0.x, C0.y + 40) > 2) await c.move('hero', C0.x, C0.y + 40, { speed: 95 });
+      p.dir = 'up';
       await c.say(n, R0.name + '! 시작!', { face: 'happy' });
       if (R0.boss) {
         const rt = ST.route();
@@ -506,22 +508,23 @@
         await c.say('cassian', f('c3_duel_win') ? '블루에서의 빚을 갚지.' : '블루에서보다 나아졌길 바란다.', { face: 'normal' });
         cs.dead = true;
         const boss = G.bosses.spawn('cassian', C0.x, C0.y - 30, { hpMul: 1.3 });
-        boss.duel = true; boss.home = { x: C0.x, y: C0.y - 20 };
+        boss.duel = true; boss.home = { x: C0.x, y: C0.y - 20 }; G.bosses.duelTo(boss, 0.2);
         c.lock(false); boss.start(); G.hud.setBoss(boss); c.music('boss2');
-        let win = false;
-        await c.freeWhile(() => { if (boss.hp <= boss.maxHp * 0.2) { win = true; return true; } return S().hp <= 1; });
+        const win = await c.duel(boss);
         const bx = boss.x, by = boss.y; boss.dead = true; G.hud.boss = null;
         c.lock(true);
         const cs2 = c.spawn({ cid: 'cassian', x: bx, y: by }); c.faceEach('hero', cs2);
-        if (win) { await c.say('cassian', '…졌다. 두 번째다. 스승님께 뭐라고 보고하지.', { face: 'shock' }); await c.say('cassian', '「흰빛은 검도 쓸 줄 안다.」 …그렇게 쓰겠다.', { face: 'smile' }); c.bond('cassian', 1); }
+        if (win) { await c.say('cassian', '…졌다. 두 번째다. 스승님께 뭐라고 보고하지.', { face: 'shock' }); await c.say('cassian', '「순백의 후보는 검도 쓸 줄 안다.」 …그렇게 쓰겠다.', { face: 'smile' }); c.bond('cassian', 1); }
         else { lost = true; await c.say('cassian', '아직이다. 그래도 — 나쁘지 않았다.', { face: 'smirk' }); }
         cs2.dead = true;
         c.music('rainbow');
       } else {
         const fs = R0.foes.map(([t, dx, dy]) => G.foes.spawn(t, C0.x + dx, C0.y + dy, { tier: 5 }));
         c.lock(false);
-        await c.freeWhile(() => fs.every((e) => e.dead) || S().hp <= 1);
-        if (S().hp <= 1) lost = true;
+        S().duelDown = false;
+        await c.freeWhile(() => fs.every((e) => e.dead) || S().duelDown);
+        if (S().duelDown) lost = true;
+        S().duelDown = false;
         for (const e of fs) e.dead = true;
       }
       c.heal();
@@ -530,8 +533,8 @@
     c.lock(true);
     if (lost) { await c.say(n, '아아, 아쉽습니다! 하지만 멋진 경기였어요! 다음 도전을 기다립니다!', { face: 'sad' }); c.lock(false); return; }
     c.jingle('win'); ST.burst(p.x, p.y - 80, '#ffd84a');
-    await c.say(n, '우승——!! 천년제 구름 투기장의 새 챔피언! 흰빛의 손님입니다!', { face: 'happy' });
-    if (!f('c6_kids')) await c.say('berna', '형' + (S().gender === 'girl' ? '… 아니 언니' : '') + '——!! 나 봤어!! 전설이야!! 나도 저렇게 될 거야!!', { face: 'happy' });
+    await c.say(n, '우승——!! 천년제 구름 투기장의 새 챔피언! 백광의 손님입니다!', { face: 'happy' });
+    if (!f('c6_kids')) await c.say('berna', (S().gender === 'girl' ? '언니' : '오빠') + '——!! 나 봤어!! 전설이야!! 나도 저렇게 될 거야!!', { face: 'happy' });
     c.flag('c6_arena'); c.gold(1000);
     await c.getItem('ac_laurel');
     c.lock(false);
@@ -541,11 +544,11 @@
   /* ───────── 축제의 다른 얼굴들 ───────── */
   ST.folk('world', { id: 'cassian', name: '카시안', x: RX(176), y: RY(38), dir: 'down', when: () => festival() && !f('c6_arena'), lines: { c6: async (c, n) => { const rt = ST.route(); await c.say(n, rt === 'order' ? '봉헌식 경호를 맡았다. 스승님은 오지 않으신다고 했다. …그 말을 들은 그라우스가 웃었다. 기분 나쁘게.' : rt === 'dawn' ? '새벽단이 섬에 들어왔다는 첩보가 있다. 네가 모른다고 하면, 믿어 주지. 이번만.' : '리라라는 음유시인. 네 친구지? 그 여자 노래를 들으면 경호원들이 졸아. 우연인가?', { face: 'normal' }); await c.say(n, '투기장 시범 경기에 나간다. 네가 나오면… 반가울 거다. 봐주진 않겠지만.', { face: 'smirk' }); } } });
   ST.folk('world', { id: 'lea', name: '레아', x: RX(159), y: RY(38), dir: 'down', when: festival, lines: { c6: async (c, n) => { const rt = ST.route(); if (rt === 'dawn') { await c.say(n, '쉿. 솜사탕 장수야, 지금은. 봉헌식 밤에 기둥 밑에 화약을 심을 거야. 새벽단 스무 명이 섬에 들어와 있어.', { face: 'smirk' }); await c.say(n, '네가 무대 위에 있을 거라며. 신호는 네가 줘. 불씨를 기둥에 넣지 않으면 — 그게 신호야.', { face: 'normal' }); } else { await c.say(n, '솜사탕 하나 사. 무지개맛. …얼굴 기억하는 척하지 마. 오늘은 그냥 장사꾼이야.', { face: 'smirk' }); } const k = await c.choice('무지개 솜사탕 (30골드)', ['산다', '안 산다'], { who: 'lea', name: '레아' }); if (k === 0 && S().gold >= 30) { c.gold(-30); await c.getItem('food_cotton'); } } } });
-  ST.folk('world', { id: 'rud', name: '루드', x: RX(161), y: RY(39), dir: 'up', when: festival, lines: { c6: ['천년제 입장객 사만 이천. 봉헌식 참가 예상 삼만. 기둥 효율을 계산해 봤어. …계산하지 말걸.', '누나가 솜사탕을 판다. 솜사탕 원가는 설탕 한 숟갈. 이익률이… 아니, 그 얘기가 아니지.'] } });
+  ST.folk('world', { id: 'rud', name: '루드', x: RX(161), y: RY(39), dir: 'up', when: festival, lines: { c6: ['천년제 사람들 좀 봐. 기둥 효율을 따져 봤어. …따져 보지 말걸.', '누나가 솜사탕을 판다. 솜사탕 원가는 설탕 한 숟갈. 이익률이… 아니, 그 얘기가 아니지.'] } });
   ST.folk('world', { id: 'pika', name: '피카', x: RX(170), y: RY(37), dir: 'down', wander: 30, when: festival, lines: { c6: ['헤헤, 축제는 지갑 축제야! …농담. 참새단 애들 데리고 구경 왔어. 골디 아저씨가 여비 줬어. 공짜로. 세상에.', '봉헌식? 우린 안 가. 참새들은 높은 데 앉아서 봐. 그게 제일 잘 보여.'] } });
-  ST.folk('world', { id: 'luce', name: '루체', x: RX(183), y: RY(30), dir: 'left', when: festival, lines: { c6: '구름 위에서 보니까 블루 등대가 보여! 아빠 일지에 그랬어. 「하늘섬에선 모든 등대가 보인다」. 진짜였어.' } });
+  ST.folk('world', { id: 'luce', name: '루체', x: RX(182), y: RY(30), dir: 'left', when: festival, lines: { c6: '구름 위에서 보니까 블루 등대가 보여! 아빠 일지에 그랬어. 「하늘섬에선 모든 등대가 보인다」. 진짜였어.' } });
   ST.folk('world', { name: '축제 손님', folk: 'kidg', x: RX(164), y: RY(31), wander: 40, when: festival, barks: ['솜사탕!', '불꽃 또 터져!'], lines: { c6: ['봉헌식 때 기둥이 일곱 색으로 빛난대! 엄마가 맨 앞에서 보재!', '롤로 아저씨 곡예 봤어? 아저씨는 왜 늘 얼굴에 색칠해?'] } });
-  ST.folk('world', { name: '축제 손님', folk: 'merchant', x: RX(170), y: RY(32), wander: 40, when: festival, lines: { c6: ['옐로에서 왔소. 천년제 대목이오. 흰빛 인형이 제일 잘 팔려. 당신 닮았는데?', '작년 예행연습 날 광장 앞줄 사람들이 쓰러졌다는 소문? 에이, 더위 먹은 거겠지.'] } });
+  ST.folk('world', { name: '축제 손님', folk: 'merchant', x: RX(170), y: RY(32), wander: 40, when: festival, lines: { c6: ['옐로에서 왔소. 천년제 대목이오. 백광 인형이 제일 잘 팔려. 당신 닮았는데?', '작년 예행연습 날 광장 앞줄 사람들이 쓰러졌다는 소문? 에이, 더위 먹은 거겠지.'] } });
   ST.folk('world', { name: '축제 손님', folk: 'sailor', x: RX(158), y: RY(30), wander: 30, when: festival, lines: { c6: '블루에서 배 타고 레드까지, 레드에서 구름고래로. 천년에 한 번인데 와 봐야지!' } });
   ST.folk('world', { name: '축제 손님', folk: 'oldw', x: RX(172), y: RY(29), wander: 20, when: festival, lines: { c6: ['나는 구백구십 회 천년제 때도 왔어. 농담이야. 그땐 없었지. 그래도 세 번은 왔어.', '봉헌식 다음 날은 다들 좀 피곤해해. 축제라서 그런가 봐.'] } });
   ST.folk('world', { name: '위원회 일꾼', folk: 'farmer', x: RX(183), y: RY(24), when: festival, lines: { c6: '기둥 고리 일곱 개에 기름칠하느라 죽겠어. 기름이 아니라 빛을 먹는 기둥인데 왜 기름칠을 하냐고? 나도 몰라.' } });
@@ -605,7 +608,7 @@
     rooms: {
       '1,3': { ter: [['pit', 1, 5, 4, 3], ['pit', 15, 5, 4, 3], ['stone', 8, 2, 4, 11]], props: [['sign', 9, 4, { text: '구름 신전\n「바람을 거스르지 마라. 바람에 실려라.」\n발밑의 구름이 뚫린 곳은 하늘이다. 떨어지면 아래층이 없다.' }], ['pot', 2, 11], ['pot', 17, 11], ['pot', 2, 3]], foes: [['wisp', 5, 9], ['wisp', 14, 9], ['bat', 9, 6]] },
       '1,2': { ter: [['pit', 1, 4, 18, 3]], props: [['fn', 9, 7, gust(9, 3, 2, 5, 'up', 80)], ['eye', 5, 2, { sets: 'd6:eye' }], ['sign', 13, 10, { text: '「눈을 뜨게 하려면 멀리서 쏴라」' }]], foes: [['bat', 4, 10], ['bat', 15, 10]] },
-      '0,2': { ter: [['pit', 6, 2, 8, 11]], props: [['post', 3, 7], ['post', 16, 4], ['chest', 2, 3, { item: 'key_small' }], ['pot', 1, 11]], foes: [['bat', 9, 5], ['bat', 10, 9]] },
+      '0,2': { ter: [['pit', 6, 2, 8, 11]], props: [['post', 5, 7], ['post', 14, 4], ['chest', 2, 3, { item: 'key_small' }], ['pot', 1, 11]], foes: [['bat', 9, 5], ['bat', 10, 9]] },
       '2,2': { props: [['crystal', 9, 8], ['cblock', 9, 3], ['cblock', 10, 3], ['cblock', 15, 3, { blue: false }], ['cblock', 16, 4, { blue: false }], ['cblock', 17, 3, { blue: false }], ['chest', 16, 3, { item: 'compass' }], ['pot', 2, 11], ['pot', 3, 11]], foes: [['wisp', 5, 6], ['wisp', 14, 9], ['mage', 9, 11]] },
       '2,1': { ter: [['pit', 1, 4, 18, 7]], props: [['fn', 14, 11, gust(14, 3, 2, 9, 'up', 85)], ['fn', 4, 3, gust(4, 3, 2, 9, 'down', 85)], ['chest', 9, 2, { item: 'heartpiece' }], ['chest', 11, 2, { item: 'map_d' }]], foes: [['wisp', 8, 11], ['wisp', 12, 11]] },
       '1,1': { solve: { type: 'clear' }, props: [['chest', 9, 5, { item: 'glove', hidden: true, col: '#e8c048' }], ['sign', 9, 10, { text: '「바위를 드는 손이 둥지로 가는 문을 연다」' }]], foes: [['golem', 9, 6], ['wisp', 4, 9], ['wisp', 15, 9]] },
@@ -626,10 +629,10 @@
         c.lock(true);
         c.music('dream');
         await c.narr('폭풍새가 둥지로 떨어졌다. 깃털이 눈처럼 흩날린다. 둥지 한가운데, 알 대신 작은 불씨 하나가 일곱 색으로 깜빡인다.');
-        await c.say('toria', '찍… 폭풍새는 이걸 지키고 있었어. 천 년 동안. 알을 낳을 자리에.', { face: 'sad' });
+        await c.say('toria', '찍… 폭풍새는 이걸 지키고 있었어. 알을 낳을 자리에.', { face: 'sad' });
         await c.getItem('ember');
         await c.narr('불씨를 쥐자, 가슴 안쪽 어딘가가 꿀꺽 소리를 냈다. 배가 고팠다. 아주 조금.');
-        if (c.abyss('ember_hunger') || true) await c.say('toria', '…왜 불씨를 그렇게 봐? 먹을 거 아니야. 먹을 거 아니지?', { face: 'shock' });
+        c.abyss('ember_hunger'); await c.say('toria', '…왜 불씨를 그렇게 봐? 먹을 거 아니야. 먹을 거 아니지?', { face: 'shock' });
         c.lock(false);
         c.journal('구름 신전 꼭대기에서 폭풍새를 쓰러뜨리고 「무지개 불씨」를 얻었다. 쥐는 순간 배가 고팠다.');
       }); };
@@ -675,8 +678,8 @@
     await c.fade(false, { sec: 1.2 });
     await c.narr('천년제 마지막 밤. 광장이 사람으로 가득 찼다. 무지개 기둥의 고리 일곱 개가 차례로 희미하게 빛난다.');
     c.camOn(ch, 2);
-    await c.say(n0(ch), '여러분! 제1000회 천년제의 마지막 밤입니다! 천 년 전 오늘, 초대 챔피언 아우룸께서 흰빛으로 색 전쟁을 끝내셨습니다!', { face: 'happy' });
-    await c.say(n0(ch), '올해는 특별한 손님이 계십니다. 흰빛의 손님이 첫 불을 붙여 주실 겁니다!', { face: 'happy' });
+    await c.say(n0(ch), '여러분! 제1000회 천년제의 마지막 밤입니다! 천 년 전 오늘, 초대 챔피언 아우룸께서 성광으로 색 전쟁을 끝내셨습니다!', { face: 'happy' });
+    await c.say(n0(ch), '올해는 특별한 손님이 계십니다. 여명의 손님이 첫 불을 붙여 주실 겁니다!', { face: 'happy' });
     await c.narr('환호. 누군가 이름을 부른다. 또 누군가. 수천 개의 눈이 무대 앞의 너를 본다.');
     c.camOn(ly, 2);
     await c.say(n0(ly), '불을 붙이기 전에 한 곡 할게요. 천 년 전 노래예요.', { face: 'closed' });
@@ -686,7 +689,7 @@
     await c.say(n0(cs), '…이건 천년제 노래가 아니다.', { face: 'shock' });
     c.music('rainbow');
     c.camFree();
-    await c.say(n0(ch), '자, 흰빛의 손님! 무대로 올라와 불씨를 기둥에!', { face: 'happy' });
+    await c.say(n0(ch), '자, 순백의 손님! 무대로 올라와 불씨를 기둥에!', { face: 'happy' });
     await c.walk('hero', RX(167), RY(23));
     c.face('hero', 'up');
     const opts = [{ t: '불씨를 기둥에 넣는다', sub: '천 년의 전통대로. 모두가 기다린다.' }];
@@ -716,16 +719,16 @@
     for (let t = 0; t < 1; t += 1 / 30) { gr.jz = 120 * (1 - t) * (1 - t); await c.wait(1 / 30); }
     gr.jz = 0; c.shake(4, 0.4); c.sfx('impact');
     const rt = ST.route();
-    await c.say(n0(gr), rt === 'order' ? '오랜만이군, 흰빛. 네 장부 덕에 석 달을 천년성 감옥에서 보냈다. 나오는 데 금화 삼만이 들더군. 챔피언께서 공로를 참작하셨지.' : rt === 'dawn' ? '광산에서 착즙기를 박살 낸 꼬마. 덕분에 증거는 사라졌지만, 내 체면도 사라졌다. 부단장이 광부 앞에서 웃음거리가 됐지.' : '내 금고를 턴 고양이의 친구. 금화 사만 칠천. 밤마다 세어 봤다. 몇 번을 세어도 영이더군.', { face: 'angry' });
-    await c.say(n0(gr), '챔피언께선 흑점까지 백이십 일이라고 하셨다. 탑 천 개로 막을 계산이지. 나는 다른 계산을 했다.', { face: 'smirk' });
-    await c.say(n0(gr), '[r]흰빛 하나면 탑 천 개보다 낫다.[/] 그 빛을 챔피언께 바치면 나는 단장이 되고, 내가 가지면 — 내가 챔피언이다.', { face: 'smirk' });
+    await c.say(n0(gr), rt === 'order' ? '오랜만이군, 하얀 꼬마. 네 문서 덕에 석 달을 천년성 감옥에서 보냈다. 나오는 데 금화 삼만이 들더군. 챔피언께서 공로를 참작하셨지.' : rt === 'dawn' ? '광산에서 착즙기를 박살 낸 꼬마. 덕분에 증거는 사라졌지만, 내 체면도 사라졌다. 부단장이 광부 앞에서 웃음거리가 됐지.' : '내 금고를 턴 고양이의 친구. 밤마다 금고를 열어 봤다. 늘 텅 비어 있더군.', { face: 'angry' });
+    await c.say(n0(gr), '챔피언께선 흑점까지 백이십 일이라고 하셨다. 탑 천 개로 막겠다는 거지. 나는 다른 답을 냈다.', { face: 'smirk' });
+    await c.say(n0(gr), '[r]백광 하나면 탑 천 개보다 낫다.[/] 그 빛을 챔피언께 바치면 나는 단장이 되고, 내가 가지면 — 내가 챔피언이다.', { face: 'smirk' });
     await c.say(n0(cs), '그라우스! 이건 명령에 없다! 무기를 내려놓아라!', { face: 'angry' });
-    await c.say(n0(gr), '명령? 꼬마 감찰관. 장부엔 명령보다 숫자가 먼저다. 잿빛 장부단, 기둥을 끝까지 올려라!', { face: 'angry' });
+    await c.say(n0(gr), '명령? 꼬마 감찰관. 원부엔 명령보다 숫자가 먼저다. 잿빛 장부단, 기둥을 끝까지 올려라!', { face: 'angry' });
     c.filter('drain'); c.sfx('drain');
     await c.narr('기둥이 울부짖었다. 고리가 하얗게 달아올랐다. 광장의 사람들이 하나둘 무릎을 꿇는다. 색이 연기처럼 기둥으로 빨려 올라간다.');
     await c.say(n0(vi), '…몸이, 무거워. 마법이 안 나와…!', { face: 'cry' });
     await c.say('toria', '찍…! 나, 나도… 날개가…', { face: 'cry' });
-    await c.cutin({ who: 'graus', title: '그라우스', small: '징수 기사단 부단장', sub: '정면은 방패로 막는다 — 돌진 뒤 빈틈을!', col: '#6a1a2a', face: 'angry', sec: 1.8 });
+    await c.cutin({ who: 'graus', title: '그라우스', small: '봉납 기사단 부단장', sub: '정면은 방패로 막는다 — 돌진 뒤 빈틈을!', col: '#6a1a2a', face: 'angry', sec: 1.8 });
     c.camFree();
     gr.dead = true;
     const boss = G.bosses.spawn('graus', px(RX(167)) + 8, py(RY(26)), { hpMul: 1.5 });
@@ -740,12 +743,13 @@
     for (;;) {
       await c.freeWhile(() => boss.hp <= 1 || s.hp <= 1);
       if (boss.hp <= 1) break;
-      // 쓰러지기 직전: 누군가 막아선다
-      c.lock(true); saves++;
+      // 쓰러지기 직전: 누군가 막아선다 — 싸움을 멈추지 않고 화면 아래 자막 한 줄로
+      saves++;
       const who = [rt === 'dawn' ? 'lea' : rt === 'order' ? 'cassian' : 'lyra', 'toria', 'viola'][Math.min(2, saves - 1)];
-      await c.say(who, who === 'toria' ? '찍——!! 비켜! 비키라고! …일어나! 날 수는 없어도 물 수는 있어!' : who === 'lea' ? '누워 있을 시간 없어! 새벽은 쓰러진 채로 안 와!' : who === 'cassian' ? '일어서라, 후보! 네가 쓰러지면 이 광장 전부가 쓰러진다!' : who === 'lyra' ? '…이 노래를 들어요. 끝까지. 끝날 때까지 쓰러지면 안 돼요.' : '당신이 지면 내 기록도 의미 없어져! 일어나!', { face: 'angry' });
-      c.heal(); c.flash('#ffffff', 0.2);
-      c.lock(false);
+      G.bossfx.say(who, who === 'toria' ? '찍——!! 일어나! 날 수는 없어도 물 수는 있어!' : who === 'lea' ? '누워 있을 시간 없어! 새벽은 쓰러진 채로 안 와!' : who === 'cassian' ? '일어서라, 후보! 네가 쓰러지면 이 광장 전부가 쓰러진다!' : who === 'lyra' ? '…이 노래를 들어요. 끝날 때까지 쓰러지면 안 돼요.' : '당신이 지면 내 기록도 의미 없어져! 일어나!', { face: 'angry', col: '#ffe8a8', b: boss });
+      c.heal(); c.flash('#ffffff', 0.2); c.sfx('heal');
+      p.inv = Math.max(p.inv || 0, 1.2);
+      G.fx.ring(p.x, p.y - 8, '#ffe8a8', 30, 0.5, 2); G.fx.glow(p.x, p.y - 10, '#ffe8a8', 20, 40);
     }
     s.duel = false;
     for (const kn of knights) kn.dead = true;
@@ -755,15 +759,15 @@
     const gx = boss.x, gy = boss.y; boss.dead = true;
     const gr2 = add({ cid: 'graus', x: gx, y: gy, dir: 'up' });
     c.camOn(gr2, 3);
-    await c.say(n0(gr2), '헉… 헉… 계산이… 틀렸군. 좋다. 그럼 마지막 계산이다.', { face: 'angry' });
+    await c.say(n0(gr2), '헉… 헉… 틀렸군. 좋다. 그럼 마지막 수다.', { face: 'angry' });
     await c.move(gr2, p.x, p.y + 6, { speed: 160 });
     c.shake(3, 0.4); c.sfx('impact');
-    await c.say(n0(gr2), '[r]흰빛을 기둥에 통째로 넣으면 된다.[/]', { face: 'smirk' });
+    await c.say(n0(gr2), '[r]순백의 빛을 기둥에 통째로 넣으면 된다.[/]', { face: 'smirk' });
     await c.narr('그라우스가 너를 무대 위로 끌어올렸다. 기둥의 입이 열린다. 하얀 소용돌이가 네 가슴을 붙잡는다.');
     c.stopMusic(0.2);
     c.sfx('heartbeat'); await c.wait(0.8); c.sfx('heartbeat'); await c.wait(0.6);
     // 깨어남
-    await c.narr('빨려 들어간다. 빛이. 너의 빛이. 할머니가 16년 동안 침대 밑에 감춰 둔 빛이.');
+    await c.narr('빨려 들어간다. 빛이. 너의 빛이. 할머니가 침대 밑에 감춰 둔 빛이.');
     await c.narr('그런데 — 기둥이 너를 삼키는 게 아니었다.\n[w]네가 기둥을 삼키고 있었다.[/]');
     c.music('epic');
     c.flash('#ffffff', 1.2); c.shake(6, 1.4); c.sfx('white');
@@ -796,22 +800,22 @@
     for (let t = 0; t < 1; t += 1 / 40) { ka.jz = 160 * (1 - t) * (1 - t); if (Math.random() < 0.5) G.fx.part({ x: ka.x + (Math.random() - 0.5) * 16, y: ka.y, z: ka.jz + 10, vz: -20, g: 0, life: 0.6, col: '#fff0a8', size: 1, glow: true }); await c.wait(1 / 40); }
     ka.jz = 0; c.shake(2, 0.3);
     c.camOn(ka, 3);
-    await c.narr('챔피언 카이론. 레벨 99만 9999. 망토 끝에 구름이 매달려 있었다.');
-    await c.say(n0(cs), '…스승님. 오지 않으신다고…', { face: 'shock' });
-    await c.say('kairon', '오지 않으려 했다. 계산에 없는 빛이 보여서 왔다.', { face: 'closed' });
+    await c.narr('챔피언 카이론. 천 년의 성광을 독차지한 불멸의 패자. 그의 망토 끝에 찢긴 구름 조각이 매달려 있었다.');
+    await c.say(n0(cs), '…스승님. 분명 오지 않으신다고…', { face: 'shock' });
+    await c.say('kairon', '오지 않으려 했다. 하지만 계산에 없는 빛이 하늘을 찔렀더군.', { face: 'closed' });
     c.face(ka, 'left'); c.face('hero', 'right');
     await c.say('kairon', '…세린.', { face: 'sad' });
-    await c.say('kairon', '아니군. 눈이 다르다. 세린은 늘 조금 웃고 있었지.', { face: 'normal' });
+    await c.say('kairon', '아니군. 눈매가 다르다. 세린은 화가 날 때조차 조금 웃고 있었지.', { face: 'normal' });
     c.camOn(gr2, 3);
-    await c.say(n0(gr2), '챠, 챔피언! 저는 흰빛을 확보하려고… 챔피언을 위해서…', { face: 'shock' });
-    await c.say('kairon', '그라우스. 너는 내 장부의 오류다. 오류는 지운다.', { face: 'normal' });
+    await c.say(n0(gr2), '챠, 챔피언! 저는 백광을 확보하려고… 챔피언을 위해서…', { face: 'shock' });
+    await c.say('kairon', '그라우스. 너는 내 기록에 섞인 오류다. 오류는 지워야 한다.', { face: 'normal' });
     c.sfx('white'); c.flash('#fff0a8', 0.3);
-    await c.narr('카이론이 손가락을 들었다. 그라우스가 소리도 없이 무릎을 꿇었다. 눈이 텅 비었다. 숨은 쉰다. 그것뿐이다.');
+    await c.narr('카이론이 손가락을 들어 올렸다. 그라우스가 비명조차 지르지 못하고 무릎을 꿇었다. 눈동자가 텅 비었다. 숨은 붙어 있었다. 딱 그것뿐이었다.');
     c.abyss('graus_erased');
     c.camOn(ka, 3);
-    await c.say('kairon', '흑점까지 백이십 일. 탑 천 개와 기둥 백 개로 막는 계산이었다. 기둥 하나가 방금 무너졌다.', { face: 'closed' });
-    await c.say('kairon', '천년성으로 와라, 흰빛. 너를 어디에 넣어야 계산이 맞는지 — 나는 이미 알고 있다.', { face: 'normal' });
-    await c.say('kairon', '……할머니한테 안부 전해라. 초록 창에게.', { face: 'sad' });
+    await c.say('kairon', '흑점까지 백이십 일. 탑 천 개와 기둥 백 개로 틀어막을 작정이었다. 그중 하나가 방금 네 손에 부서졌군.', { face: 'closed' });
+    await c.say('kairon', '천년성으로 와라, 여명의 아이야. 너를 어디에 두어야 하는지 — 나는 이미 정해 두었다.', { face: 'normal' });
+    await c.say('kairon', '……할머니께 안부 전해 다오. 오래전 그 초록 창에게.', { face: 'sad' });
     await c.move(ka, ka.x, ka.y, {});
     for (let t = 0; t < 1; t += 1 / 40) { ka.jz = 200 * t * t; gr2.jz = 200 * t * t; await c.wait(1 / 40); }
     ka.dead = true; gr2.dead = true;
@@ -825,8 +829,8 @@
     const Cc = n0(cs); Cc.x = p.x + 30; Cc.y = p.y + 20;
     const Ly = n0(ly); Ly.x = p.x; Ly.y = p.y + 34;
     void L; void le;
-    await c.say('lea', '같이 가자. 설산 화이트에 새벽단 은신처가 있어. 카이론이 널 「넣을 곳」을 정했다면, 우리가 먼저 그 계산을 부숴야 해.', { face: 'normal' });
-    await c.say('cassian', '스승님께 가자. 내가 곁에 있겠다. 밖에서 부수는 건 새벽단이 할 거다. 나는 — 안에서 계산을 바꾸겠다. 너와 함께라면 할 수 있을지도 모른다.', { face: 'normal' });
+    await c.say('lea', '같이 가자. 설산 화이트에 새벽단 은신처가 있어. 카이론이 널 「넣을 곳」을 정했다면, 우리가 먼저 그 판을 엎어야 해.', { face: 'normal' });
+    await c.say('cassian', '스승님께 가자. 내가 곁에 있겠다. 밖에서 부수는 건 새벽단이 할 거다. 나는 — 안에서 스승님의 마음을 바꾸겠다. 너와 함께라면 할 수 있을지도 모른다.', { face: 'normal' });
     await c.say('lyra', '아무에게도 가지 마요. 밤은 누구의 편도 아니에요. 그래서 안전해요. 미드나잇이 당신을 기다려요. 천 년 전 이야기의 넷째 칸을 알고 있거든요.', { face: 'closed' });
     const cur = ST.route();
     const pick = await c.choice('세 사람이 손을 내민다. 이 선택으로 남은 길이 굳는다.', [
@@ -837,7 +841,7 @@
     const route = ['dawn', 'order', 'night'][pick];
     s.flags.route_lock = route; c.route(route, 3);
     c.flag('c6_route_' + route);
-    if (route === 'dawn') { await c.say('lea', '좋아. 새벽은 온다. 우리가 데려오면.', { face: 'smirk' }); await c.say('rud', '…계산해 봤어. 이길 확률 삼 퍼센트. 삼 퍼센트면 충분해. 누나가 그랬어.', { face: 'smile' }); }
+    if (route === 'dawn') { await c.say('lea', '좋아. 새벽은 온다. 우리가 데려오면.', { face: 'smirk' }); await c.say('rud', '…확률을 뽑아 봤어. 이길 확률 삼 퍼센트. 삼 퍼센트면 충분해. 누나가 그랬어.', { face: 'smile' }); }
     else if (route === 'order') { await c.say('cassian', '…고맙다. 스승님이 틀렸다면, 스승님께 그걸 증명하는 게 제자의 일이다.', { face: 'smile' }); await c.say('lea', '기사단이라. 뭐, 네 선택이야. 부수고 싶어지면 불러.', { face: 'normal' }); }
     else { await c.say('lyra', '…고마워요. 밤은 약속을 안 해요. 대신 잊지도 않아요.', { face: 'smile' }); await c.say('cassian', '밤의 편이라. 다음에 만날 때 우리가 같은 편이길 바란다.', { face: 'sad' }); }
     await c.fade(true, { sec: 1.2 });
@@ -851,19 +855,30 @@
     const ch2 = c.spawn({ cid: 'chroma', x: px(RX(179)), y: py(RY(24)) - 30, dir: 'down' });
     await c.say(n0(ch2), '…사십 년. 나는 사십 년 동안 불씨를 지키는 줄 알았어요. 사실은 불쏘시개를 모으고 있었는데.', { face: 'cry' });
     await c.say(n0(ch2), '설산 화이트로 가는 고개는 바위로 막혀 있어요. 그 장갑이면 들 수 있을 거예요. 루미에 성녀님이 계신 곳이에요. 병든 사람들이 모이는 곳.', { face: 'normal' });
-    await c.say(n0(ch2), '…흰빛. 당신 머리. 한 가닥이 하얘요. 아프진 않아요?', { face: 'sad' });
-    await c.say('toria', '찍. 멋있어. 할머니 머리랑 똑같은 색이야.', { face: 'smile' });
+    await c.say(n0(ch2), '…순백의 손님. 당신 머리. 한 가닥이 하얘요. 아프진 않아요?', { face: 'sad' });
+    await c.say('toria', '…어울려. 할머니 머리카락이랑 똑같은 색이야.', { face: 'smile' });
     ch2.dead = true;
     if (!f('c6_rolo_thanks')) { c.flag('c6_rolo_thanks'); await c.getItem('fairy'); await c.say(null, '롤로가 새벽에 두고 갔다. 쪽지: 「광대의 요정. 넘어지면 일으켜 줘요. 색 고마워요. — 롤로」', { style: 'sys' }); }
     c.flag('c6_done'); c.flag('open:white');
     ST.refreshPeople();
     await c.cinema(false);
     c.lock(false);
-    c.journal(route === 'dawn' ? '봉헌식 밤, 그라우스가 기둥을 폭주시켰다. 흰빛이 깨어나 기둥을 부쉈다. 카이론이 그라우스를 지웠다. 나는 레아의 손을 잡았다 — [r]새벽[/].' : route === 'order' ? '봉헌식 밤, 그라우스가 기둥을 폭주시켰다. 흰빛이 깨어나 기둥을 부쉈다. 카이론이 그라우스를 지웠다. 나는 카시안의 손을 잡았다 — [b]질서[/].' : '봉헌식 밤, 그라우스가 기둥을 폭주시켰다. 흰빛이 깨어나 기둥을 부쉈다. 카이론이 그라우스를 지웠다. 나는 리라의 손을 잡았다 — [p]밤[/].');
+    c.journal(route === 'dawn' ? '봉헌식 밤, 그라우스가 기둥을 폭주시켰다. 성광이 깨어나 기둥을 부쉈다. 카이론이 그라우스를 지웠다. 나는 레아의 손을 잡았다 — [r]새벽[/].' : route === 'order' ? '봉헌식 밤, 그라우스가 기둥을 폭주시켰다. 성광이 깨어나 기둥을 부쉈다. 카이론이 그라우스를 지웠다. 나는 카시안의 손을 잡았다 — [b]질서[/].' : '봉헌식 밤, 그라우스가 기둥을 폭주시켰다. 성광이 깨어나 기둥을 부쉈다. 카이론이 그라우스를 지웠다. 나는 리라의 손을 잡았다 — [p]밤[/].');
     c.save();
   }
   /** spawn한 NPC를 대사 주인으로 쓸 때: 그대로 돌려준다 (가독성용) */
   function n0(n) { return n; }
+  // 축제 동안 대륙에 내려와 있으면: 하늘섬까지 걸어 오르는 길은 멀다 — 퍼플 마을의 누베부터 안내한다
+  const goal0 = ST.goal;
+  ST.goal = function () {
+    const g = goal0.apply(this, arguments);
+    if (!g || g.map !== 'world' || g.x == null || !f('ch:c6') || f('c6_done')) return g;
+    const Wd = G.world, m = Wd.map, p = Wd.player; if (!m || !p) return g;
+    let x = p.x / TS, y = p.y / TS;
+    if (!m.overworld) { const lw = S().lastWorld; if (!lw || lw.x == null) return g; x = lw.x; y = lw.y; }   // 실내 · 던전이면 마지막으로 밟은 들판
+    if (OW.regionOf(Math.floor(x), Math.floor(y)) === 'rainbow' || OW.regionOf(Math.floor(g.x), Math.floor(g.y)) !== 'rainbow') return g;
+    return { text: '하늘섬 무지개로 — 퍼플 마을의 구름고래 누베에게. (' + g.text + ')', map: 'world', x: OW.towns.purple.x + 16, y: OW.towns.purple.y + 4 };
+  };
 
   /* ───────── 기둥이 부러진 뒤 ───────── */
   const oldPillar = B.SPECIAL.pillar;

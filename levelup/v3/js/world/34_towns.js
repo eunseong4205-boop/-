@@ -12,20 +12,21 @@
 
   /* 마을마다: m = 넓힐 칸 [왼, 위, 오른, 아래] · lane = 골목 바닥 · pave = 큰길 · wall = 담 · tree = 가로수 · houses = 집 폭 범위 · extras */
   const PLAN = {
-    green: { m: [4, 11, 13, 11], lane: T.DIRT, pave: T.COBBLE, wall: 'fence', tree: O.TREE, houses: [4, 6], extras: ['farm', 'orchard', 'hay'], plaza: '#6aa84a' },
-    red: { m: [12, 7, 12, 8], lane: T.BRICK, pave: T.BRICK, wall: 'stone', tree: O.DEAD, houses: [4, 6], extras: ['cart', 'pots'], plaza: '#c8583a' },
-    blue: { m: [12, 10, 4, 1], lane: T.COBBLE, pave: T.COBBLE, wall: 'stone', tree: O.PALM, houses: [4, 6], extras: ['nets', 'barrels'], plaza: '#3a7ad8' },
-    yellow: { m: [12, 11, 5, 12], lane: T.SANDSTONE, pave: T.SANDSTONE, wall: 'stone', tree: O.PALM, houses: [4, 5], extras: ['stalls', 'pots', 'cart'], plaza: '#e8a83a' },
-    purple: { m: [12, 9, 14, 12], lane: T.COBBLE, pave: T.COBBLE, wall: 'hedge', tree: O.BLOSSOM, houses: [4, 5], extras: ['planters', 'benches'], plaza: '#8a5ad8' },
-    rainbow: { m: [8, 6, 8, 8], lane: T.MARBLE, pave: T.MARBLE, wall: 'hedge', tree: O.BLOSSOM, houses: [4, 5], extras: ['stalls', 'banners', 'planters'], plaza: '#ff7ab8' },
-    white: { m: [14, 6, 12, 12], lane: T.COBBLE, pave: T.COBBLE, wall: 'stone', tree: O.SNOWTREE, houses: [4, 5], extras: ['graves', 'barrels'], plaza: '#8ab8e8' },
-    gray: { m: [6, 10, 14, 6], lane: T.GRAVEL, pave: T.COBBLE, wall: 'stone', tree: O.DEAD, houses: [4, 6], extras: ['crates', 'cart'], plaza: '#8a8a96' },
-    black: { m: [11, 5, 12, 11], lane: T.COBBLE, pave: T.COBBLE, wall: 'stone', tree: O.DEAD, houses: [4, 5], extras: ['graves', 'banners'], plaza: '#6a4ab8' },
-    colorful: { m: [16, 12, 2, 2], lane: T.BRICK, pave: T.BRICK, wall: 'fence', tree: O.BLOSSOM, houses: [4, 5], extras: ['crates', 'planters', 'cart'], plaza: '#ff8a3a' },
-    mist: { m: [10, 8, 8, 10], lane: T.PLANK, pave: T.PLANK, wall: 'fence', tree: O.DEAD, houses: [4, 5], extras: ['nets', 'barrels'], plaza: '#3e7468' },
-    amber: { m: [12, 6, 12, 8], lane: T.COBBLE, pave: T.COBBLE, wall: 'fence', tree: O.TREE, houses: [4, 6], extras: ['hay', 'orchard', 'cart'], plaza: '#c8582a' },
+    green: { m: [4, 11, 13, 11], lane: T.DIRT, pave: T.COBBLE, wall: 'fence', tree: O.TREE, houses: [4, 6], extras: ['farm', 'orchard', 'hay'], plaza: '#6aa84a', motif: '새싹과 보리 방앗간', festCol: '#ffe27a' },
+    red: { m: [12, 7, 12, 8], lane: T.BRICK, pave: T.BRICK, wall: 'stone', tree: O.DEAD, houses: [4, 6], extras: ['cart', 'pots'], plaza: '#c8583a', motif: '용광로와 불꽃 대장간', festCol: '#ff8a4a' },
+    blue: { m: [12, 10, 4, 1], lane: T.COBBLE, pave: T.COBBLE, wall: 'stone', tree: O.PALM, houses: [4, 6], extras: ['nets', 'barrels'], plaza: '#3a7ad8', motif: '등대와 파도 항구', festCol: '#8ad8ff' },
+    yellow: { m: [12, 11, 5, 12], lane: T.SANDSTONE, pave: T.SANDSTONE, wall: 'stone', tree: O.PALM, houses: [4, 5], extras: ['stalls', 'pots', 'cart'], plaza: '#e8a83a', motif: '황금 바자르와 향신료', festCol: '#ffd86a' },
+    purple: { m: [12, 9, 14, 12], lane: T.COBBLE, pave: T.COBBLE, wall: 'hedge', tree: O.BLOSSOM, houses: [4, 5], extras: ['planters', 'benches'], plaza: '#8a5ad8', motif: '노을 숲과 라벤더 향로', festCol: '#d89aff' },
+    rainbow: { m: [8, 6, 8, 8], lane: T.MARBLE, pave: T.MARBLE, wall: 'hedge', tree: O.BLOSSOM, houses: [4, 5], extras: ['stalls', 'banners', 'planters'], plaza: '#ff7ab8', motif: '구름섬 소원 분수', festCol: '#ffa8e0' },
+    white: { m: [14, 6, 12, 12], lane: T.COBBLE, pave: T.COBBLE, wall: 'stone', tree: O.SNOWTREE, houses: [4, 5], extras: ['graves', 'barrels'], plaza: '#8ab8e8', motif: '설원과 온천 족욕처', festCol: '#c8ecff' },
+    gray: { m: [6, 10, 14, 6], lane: T.GRAVEL, pave: T.COBBLE, wall: 'stone', tree: O.DEAD, houses: [4, 6], extras: ['crates', 'cart'], plaza: '#8a8a96', motif: '증기 시계탑과 태엽', festCol: '#ffc88a' },
+    black: { m: [11, 5, 12, 11], lane: T.COBBLE, pave: T.COBBLE, wall: 'stone', tree: O.DEAD, houses: [4, 5], extras: ['graves', 'banners'], plaza: '#6a4ab8', motif: '달빛 점성대와 가스등', festCol: '#d8c0ff' },
+    colorful: { m: [16, 12, 2, 2], lane: T.BRICK, pave: T.BRICK, wall: 'fence', tree: O.BLOSSOM, houses: [4, 5], extras: ['crates', 'planters', 'cart'], plaza: '#ff8a3a', motif: '발명 공방과 축제 곶', festCol: '#ffbe6a' },
+    mist: { m: [10, 8, 8, 10], lane: T.PLANK, pave: T.PLANK, wall: 'fence', tree: O.DEAD, houses: [4, 5], extras: ['nets', 'barrels'], plaza: '#3e7468', motif: '수상 데크와 등불 배', festCol: '#96f2dc' },
+    amber: { m: [12, 6, 12, 8], lane: T.COBBLE, pave: T.COBBLE, wall: 'fence', tree: O.TREE, houses: [4, 6], extras: ['hay', 'orchard', 'cart'], plaza: '#c8582a', motif: '단풍 협곡과 메아리 종', festCol: '#ffa060' },
   };
   OW.PLAN = PLAN;
+  OW.townTheme = (n) => PLAN[n] || PLAN.green;
   OW.homes = {};
 
   const NATURAL = new Array(64).fill(false);
@@ -244,12 +245,20 @@
       if (!C.plaza) continue;
       const P = PLAN[n] || {};
       const cx = (C.plaza.x + 1) * TS, cy = (C.plaza.y + 1) * TS;
-      m.plazas.push({ x: cx, y: cy, r: 7 * TS, accent: P.plaza, cols: null });
+      m.plazas.push({ n, x: cx, y: cy, r: 7 * TS, accent: P.plaza, festCol: P.festCol || P.plaza, motif: P.motif || '', cols: null });
       for (let y = C.plaza.y - 3; y <= C.plaza.y + 4; y++) for (let x = C.plaza.x - 4; x <= C.plaza.x + 5; x++) {
         const i = m.i(x, y); if (m.solidExtra[i]) continue;
         const d = Math.hypot(x + 0.5 - (C.plaza.x + 1), y + 0.5 - (C.plaza.y + 1));
         const t = m.ter[i];
         if (d < 4.6 && (t === C.road || t === T.GRASS || NATURAL[t] || t === T.STONE || t === T.TILE || t === T.ROAD)) { m.ter[i] = T.PLAZA; if (m.obj[i] && NATOBJ.has(m.obj[i])) m.obj[i] = 0; }
+      }
+      // 광장 모서리 장식 (비차단 꽃/자갈 위주로 통행 방해 없이 마을별 분위기 차별화)
+      const edgeObj = (n === 'green' || n === 'purple' || n === 'rainbow' || n === 'colorful' || n === 'amber') ? O.FLOWER : O.PEBBLE;
+      for (const [dx, dy] of [[-4, -3], [5, -3], [-4, 4], [5, 4]]) {
+        const ex = C.plaza.x + dx, ey = C.plaza.y + dy;
+        if (!m.inb(ex, ey)) continue;
+        const ei = m.i(ex, ey);
+        if (!m.solidExtra[ei] && !m.obj[ei] && !OW.roadTiles[ei]) m.obj[ei] = edgeObj;
       }
     }
     m.plazaNear = (x, y) => { for (const p of m.plazas) { const dx = x - p.x, dy = y - p.y; if (dx * dx + dy * dy < p.r * p.r) return p; } return null; };

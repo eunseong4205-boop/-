@@ -19,7 +19,7 @@
       if (!f('c5_vera')) return { text: '라벤더 학원의 베라 교수를 찾아가자.', map: 'world', x: X0 + 6, y: Y0 + 6 };
       if (!f('c5_viola')) return { text: '학원 뜰의 천재, 비올라가 기다린다. (마법 과녁 대결)', map: 'world', x: X0 + 10, y: Y0 + 9 };
       if (!f('c5_sybil')) return { text: '거울 연못의 시빌 할멈에게 가자.', map: 'world', x: POND.x, y: POND.y - 6 };
-      if (!f('d5:boss')) return { text: '연못 아래, 거꾸로 선 탑 가장 깊은 곳으로.', map: 'world', x: POND.x, y: POND.y - 6 };
+      if (!f('d5:boss')) return { text: '연못 가운데 돌계단으로 내려가, 거꾸로 선 탑 가장 깊은 곳으로.', map: 'world', x: POND.x, y: POND.y };   // 연못 속 입구
       if (!f('c5_tea')) return { text: '베라 교수에게 돌아가자.', map: 'world', x: X0 + 6, y: Y0 + 6 };
       return { text: '구름고래의 초대장. 하늘섬 무지개의 천년제로.', map: 'world', x: X0 + 16, y: Y0 + 2 };
     } });
@@ -77,7 +77,7 @@
     const P = G.props;
     Wd.add(new P.Waystone({ x: px(PT.plaza.x + 3), y: py(PT.plaza.y - 3), wid: 'w_purple', name: '퍼플 라벤더 학원' }));
     Wd.add(new PondStair({ x: POND.x * TS + 16, y: POND.y * TS + 12 }));
-    Wd.add(new P.Sign({ x: px(POND.x - 1), y: py(POND.y - 7), text: '진실의 거울 연못\n「들여다보는 사람은 들여다보이는 사람이다」 — 시빌' }));
+    Wd.add(new P.Sign({ x: px(POND.x + 2), y: py(POND.y - 5), text: '진실의 거울 연못\n「들여다보는 사람은 들여다보이는 사람이다」 — 시빌' }));
     // 비올라의 마법 과녁
     if (f('c5_vera') && !f('c5_viola')) for (const [i, [dx, dy]] of [[5, 11], [9, 12], [13, 11]].entries()) { const t = G.foes.spawn('dummy', px(X0 + dx), py(Y0 + dy)); t.name = '마법 과녁'; t.targetNo = i; }
   });
@@ -91,8 +91,8 @@
     G.script.run(async (c) => {
       c.lock(true);
       await ST.setChapter(c, 'c5');
-      await c.say('toria', '찍… 해가 저기 걸려서 안 내려가. 졸려. 여긴 시간이 멈춘 것 같아.', { face: 'sad' });
-      await c.say('toria', '라벤더 학원. 엄마가… 여기서 공부했대. 골디 아저씨가 그랬어.', { face: 'think' });
+      await c.say('toria', '…해가 저기 걸려서 꼼짝도 안 하네. 왠지 눈꺼풀이 무거워. 여긴 시간이 멈춘 숲인가 봐.', { face: 'sad' });
+      await c.say('toria', '라벤더 학원… 엄마가 여기서 공부하셨대. 골디 아저씨가 그랬어.', { face: 'think' });
       c.lock(false);
     });
   });
@@ -114,26 +114,26 @@
       return;
     }
     if (f('d5:boss') && !f('c5_tea')) { await veraTea(c, n); return; }
-    await c.say(n, ST.lines({ c5: ['비올라는 이겨야 한다고 생각해요. 누구를? 세린을. 죽었는지 살았는지 모를 사람을.', '마법은 빛을 모양으로 만드는 일이에요. 흰빛은… 모양이 없어요. 그래서 무서워요.'], c6: '천년제에서 터진 흰빛. 여기서도 보였어요. 세린이 처음 렙업하던 날이랑 같은 색이었어요.', c9: '밤의 성에서 돌아오면 차 한 잔 해요. 약속해요.' }), { face: 'sad' });
+    await c.say(n, ST.lines({ c5: ['비올라는 꼭 이겨야만 숨을 쉴 수 있다고 믿어요. 누구를? 세린을. 살아 있는지조차 모르는 사람을.', '마법은 빛에 모양을 입히는 일이에요. 그런데 백광은… 모양이 없어요. 그래서 늘 두려웠죠.'], c6: '천년제 하늘에 터진 순백의 광휘, 여기까지 다 보였어요. 세린이 처음 경지를 돌파하던 날과 똑같은 색이었어요.', c9: '밤의 성에서 무사히 돌아오면 따뜻한 차 한 잔 해요. 약속해 줘요.' }), { face: 'sad' });
   } });
   async function veraTea(c, n) {
     c.lock(true);
     await c.cinema(true);
     c.music('mother');
     await c.say(n, '거울을 가져왔군요. 표정을 보니, 뭔가를 봤어요.', { face: 'sad' });
-    await c.say(n, '…이제 보여 줄 때가 됐네요. 16년 동안 찻잔 받침으로 쓴 종이. 버리지도, 읽지도 못하고.', { face: 'closed' });
+    await c.say(n, '…이제 보여 줄 때가 됐네요. 오랫동안 찻잔 받침으로 쓴 종이. 버리지도, 읽지도 못하고.', { face: 'closed' });
     c.truth('t_note');
     for (const l of G.data.TRUTHS.t_note.long) await c.narr(l);
     await c.say(n, '「이 아이에게는 나누는 법을 가르쳐 줘요.」 …나는 가르치지 못했어요. 당신은 여기 없었으니까.', { face: 'cry' });
     await c.say(n, '그러니까 지금 가르칠게요. 늦었지만.', { face: 'smile' });
     const k = await c.choice('베라가 두 손을 모은다. 손바닥 사이에 보랏빛이 고인다.', [{ t: '가르쳐 주세요' }, { t: '나누면… 나는 어떻게 돼요?' }]);
-    if (k === 1) await c.say(n, '비어요. 조금. 그런데 이상하게 가벼워요. 세린은 그걸 「닫힌다」고 했어요. 바닥 없는 그릇에 바닥이 생기는 느낌.', { face: 'closed' });
+    if (k === 0) { c.bond('vera', 1); S().shareCount = (S().shareCount || 0) + 1; await c.say(n, '착한 대답이네요. 세린도 똑같이 말했어요. 망설이지 않고. …조금은 망설여도 괜찮은데.', { face: 'smile' }); }
+    else { c.flag('asked_vera_empty'); c.bond('vera', 1); await c.say(n, '비어요. 조금. 그런데 이상하게 가벼워요. 세린은 그걸 「닫힌다」고 했어요. 바닥 없는 그릇에 바닥이 생기는 느낌.', { face: 'closed' }); }
     await c.narr('베라가 네 손을 잡는다. 너의 빛 한 줌이 그녀의 손바닥으로 흘러간다. 그리고 보랏빛이 되어 돌아온다.');
     c.flash('#d8b0ff', 0.4); c.sfx('magic');
     c.flag('c5_tea'); c.flag('learned_share'); c.bond('vera', 2);
-    S().skillPts = 0;
-    S().sp += 1;
-    await c.say(null, '나누는 법을 배웠다. (재능 점수 +1)', { style: 'sys' });
+    S().pts = (S().pts || 0) + 2;
+    await c.say(null, '나누는 법을 배웠다. (성장 점수 +2)', { style: 'sys' });
     await c.cinema(false);
     c.lock(false);
     await ST.c5End(c);
@@ -144,9 +144,9 @@
     c.flag('met:viola');
     if (!f('c5_viola')) {
       c.lock(true);
-      await c.say(n, '당신이 세린의 아이? 흥. 별로 안 닮았네. 눈 말고는.', { face: 'angry' });
-      await c.say(n, '나는 비올라. 열네 살. 라벤더 학원 최연소 수석. 세린의 기록 스물세 개 중에 열아홉 개를 깼어. 남은 네 개는 올해 안에 깰 거야.', { face: 'smirk' });
-      await c.say(n, '당신이 정말 흰빛이면, 과녁 세 개쯤은 나보다 빨리 맞히겠지? 활이든 마법이든. 12초.', { face: 'smirk' });
+      await c.say(n, '당신이 세린 선배의 아이? 흥, 막상 보니 별로 안 닮았네. 눈빛 빼고는.', { face: 'angry' });
+      await c.say(n, '나는 비올라. 열네 살. 라벤더 학원 최연소 수석이야. 선배 기록도 거의 다 갈아치웠어. 남은 하나도 올해 안에 넘어서고 말 거야.', { face: 'smirk' });
+      await c.say(n, '정말 그 성광의 피를 이었다면, 과녁 세 개쯤은 나보다 빨리 맞히겠지? 활이든 마법이든 상관없어. 제한 시간은 12초.', { face: 'smirk' });
       const ok = await c.confirm('과녁 대결을 받을까?', '받는다', '다음에');
       c.lock(false);
       if (!ok) return;
@@ -165,10 +165,10 @@
     await c.freeWhile(() => { t += 1 / 60; return hit.size >= ts.length || t > 12; });
     for (const x of ts) x.onHurt = null;
     c.lock(true);
-    if (hit.size >= ts.length) { await c.say(n, t.toFixed(1) + '초…? 나는 ' + (t + 0.8).toFixed(1) + '초였는데.', { face: 'shock' }); await c.say(n, '…인정. 흰빛은 흰빛이네. 기분 나빠.', { face: 'blush' }); c.flag('viola_lost'); c.bond('viola', 1); }
-    else await c.say(n, '거봐. 흰빛이라고 다 빠른 건 아니야. …그래도 활 잡는 자세는 나쁘지 않았어.', { face: 'smirk' });
-    await c.say(n, '거울 연못 아래 「거꾸로 선 탑」에 갈 거지? 나도 갈 거야. 거기 세린의 스물네 번째 기록이 있대. 아무도 모르는 기록.', { face: 'normal' });
-    await c.say(n, '따라가는 거 아니야. 같은 방향일 뿐이야.', { face: 'blush' });
+    if (hit.size >= ts.length) { await c.say(n, t.toFixed(1) + '초…? 말도 안 돼, 나는 ' + (t + 0.8).toFixed(1) + '초였는데.', { face: 'shock' }); await c.say(n, '…인정할게. 순백의 빛은 괜히 특별한 게 아니네. 짜증 나게.', { face: 'blush' }); c.flag('viola_lost'); c.bond('viola', 1); }
+    else await c.say(n, '거봐. 백광을 품었다고 다 빠른 건 아니야. …그래도 쏘는 자세는 나쁘지 않았어.', { face: 'smirk' });
+    await c.say(n, '거울 연못 아래 「거꾸로 선 탑」에 갈 거지? 나도 내려갈 거야. 거기 세린 선배의 스물네 번째 기록이 남아 있대. 아무도 읽어 내지 못한 기록.', { face: 'normal' });
+    await c.say(n, '착각하지 마. 따라가는 거 아니야. 마침 방향이 같을 뿐이니까.', { face: 'blush' });
     c.flag('c5_viola'); c.flag('c5_viola_join'); ST.join('viola');
     for (const x of ts) x.dead = true;
     c.lock(false);
@@ -181,7 +181,7 @@
     if (!f('c5_viola')) { await c.say(n, '거울이 보고 싶은가. 거울은 너를 보고 싶어 하지 않는다. 학원에 먼저 다녀오너라.', { face: 'closed' }); return; }
     if (!f('c5_sybil')) {
       c.lock(true);
-      await c.say(n, '흰빛이 왔구나. 연못이 사흘 전부터 잠을 설쳤다.', { face: 'closed' });
+      await c.say(n, '여명의 아이가 왔구나. 연못이 사흘 전부터 잠을 설쳤다.', { face: 'closed' });
       await c.say(n, '거울 연못은 얼굴을 비추지 않는다. 「되고 싶지 않은 너」를 비춘다. 그 아래에 탑이 거꾸로 서 있지. 가장 깊은 곳에 [y]진실의 거울[/]이 있다.', { face: 'normal' });
       await c.say(n, '들어가기 전에, 연못을 한 번 들여다보아라. 규칙이다.', { face: 'closed' });
       await c.cinema(true);
@@ -209,8 +209,8 @@
   /* ───────── 주민 ───────── */
   ST.folk('p_shop', { name: '마도구점 주인', folk: 'mage', x: 5, y: 3, lines: { c5: async (c) => { const k = await c.choice('마도서, 물약, 달빛 귀걸이. 무엇을?', ['물건을 산다', '괜찮아요'], { name: '마도구점 주인' }); if (k === 0) await c.shop('purple'); } } });
   ST.folk('p_inn', { name: '황혼 쉼터 주인', folk: 'oldw', x: 4, y: 3, lines: { c5: async (c) => { const k = await c.choice('여긴 늘 해 질 녘이라, 언제 자든 괜찮아요. (40골드)', ['쉰다', '괜찮아요'], { name: '황혼 쉼터 주인' }); if (k === 0) { if (S().gold >= 40) c.gold(-40); await c.rest(); } } } });
-  ST.folk('world', { name: '학원생', folk: 'student', x: X0 + 14, y: Y0 + 10, wander: 14, barks: ['영창 연습 중… 불꽃이여…'], lines: { c5: ['비올라? 무서워. 쉬는 시간에도 공부해. 아니, 쉬는 시간이 없어.', '세린 선배 기록 중에 「스물네 번째」는 아무도 몰라. 비밀 기록이래.'], c6: '흰빛이 터졌대! 학원이 난리야. 비올라가 사흘 동안 방에서 안 나왔어.' } });
-  ST.folk('world', { name: '학원생', folk: 'mage', x: X0 + 18, y: Y0 + 12, wander: 10, lines: { c5: ['얼음창은 물 위에 발판을 만들어. 비올라는 연못을 얼려서 걸어 다녀.', '망령은 등불이나 흰빛에 약해. 진실의 거울로 비추면 모습이 보여.'] } });
+  ST.folk('world', { name: '학원생', folk: 'student', x: X0 + 14, y: Y0 + 10, wander: 14, barks: ['영창 연습 중… 불꽃이여…'], lines: { c5: ['비올라? 무서워. 쉬는 시간에도 공부해. 아니, 쉬는 시간이 없어.', '세린 선배 기록 중에 「스물네 번째」는 아무도 몰라. 비밀 기록이래.'], c6: '하얀 불꽃이 터졌대! 학원이 난리야. 비올라가 사흘 동안 방에서 안 나왔어.' } });
+  ST.folk('world', { name: '학원생', folk: 'mage', x: X0 + 18, y: Y0 + 12, wander: 10, lines: { c5: ['얼음창은 물 위에 발판을 만들어. 비올라는 연못을 얼려서 걸어 다녀.', '망령은 등불이나 성광에 약해. 진실의 거울로 비추면 모습이 보여.'] } });
   ST.folk('world', { name: '숲지기', folk: 'farmer', x: X0 + 28, y: Y0 + 8, lines: { c5: ['해가 안 지니까 버섯이 미쳐 자라. 좋은 건지 나쁜 건지.', '밤이 없는 숲이 좋아 보여? 여긴 잠드는 법을 잊은 숲이야.'] } });
 
   /* ───────── 빛 씨앗 (퍼플) ───────── */
@@ -218,7 +218,7 @@
   ST.seed('p2', 'world', ...OW.P(160, 100), {});
   ST.seed('p3', 'world', ...OW.P(150, 134), { under: true });
   ST.seed('p4', 'world', POND.x + 6, POND.y + 2, {});
-  OW.hooks.push((m) => { m.obj[m.i(...OW.P(116, 128))] = O.SHROOM === 0 ? O.BUSH : O.BUSH; m.obj[m.i(...OW.P(150, 134))] = O.BUSH; m.obj[m.i(...OW.P(160, 100))] = 0; });
+  OW.hooks.push((m) => { m.obj[m.i(...OW.P(116, 128))] = O.BUSH; m.obj[m.i(...OW.P(150, 134))] = O.BUSH; m.obj[m.i(...OW.P(160, 100))] = 0; });
 
   /* ═════════ 거꾸로 선 탑 (던전 5) ═════════ */
   G.dungeon.def('d5', {
@@ -270,20 +270,20 @@
     await c.cinema(true);
     c.stopMusic(0.5);
     c.sfx('rumble'); c.shake(2, 1.5);
-    await c.say('toria', '찍? 탑이… 울려. 여기 없는 탑들까지. 대륙 전체가.', { face: 'shock' });
+    await c.say('toria', '잠깐… 탑이 울리고 있어. 여기 없는 멀리 탑들까지… 대륙 전체가 한꺼번에 우는 소리야.', { face: 'shock' });
     c.music('kairon');
-    await c.narr('대륙의 모든 징수탑에서 같은 목소리가 흘러나왔다. 낮고, 지쳐 있고, 한 치의 흔들림도 없는 목소리.');
+    await c.narr('대륙의 모든 봉납탑에서 똑같은 목소리가 울려 퍼졌다. 낮고, 깊게 지쳐 있으면서도, 한 치의 흔들림도 없는 목소리.');
     await c.say('kairon', '이리스 대륙의 모든 이에게 고한다. 나는 챔피언 카이론이다.', { face: 'closed', remote: true });
-    await c.say('kairon', '흑점이 예상보다 빠르게 다가오고 있다. 천년 방위령을 개정한다. 징수율을 두 배로 올린다. 천년제가 끝나는 날까지.', { face: 'normal', remote: true });
-    await c.say('kairon', '그리고 — 흰빛을 가진 자는 천년성에 출두하라. 거부하면, 계산에 넣지 않겠다.', { face: 'normal', remote: true });
+    await c.say('kairon', '흑점이 예상보다 빠르게 다가오고 있다. 천년 방위령을 개정한다. 성광세율을 두 배로 올린다. 천년제가 끝나는 날까지.', { face: 'normal', remote: true });
+    await c.say('kairon', '그리고 — 백광을 가진 자는 천년성에 출두하라. 거부하면, 계산에 넣지 않겠다.', { face: 'normal', remote: true });
     await c.say('viola', '…계산에 안 넣는다는 게 무슨 뜻이야?', { face: 'shock' });
-    await c.say('toria', '찍… 없는 사람 취급한다는 거야.', { face: 'sad' });
+    await c.say('toria', '…없는 사람 취급하겠다는 거잖아. 너무해.', { face: 'sad' });
     c.stopMusic(1);
     await c.wait(1);
     c.music('rainbow');
     c.sfx('wind');
     await c.narr('그때, 해 질 녘 하늘을 가르며 커다란 그림자가 내려왔다. 구름으로 된 고래. 등에 무지개 깃발이 꽂혀 있다.');
-    await c.say('nube', '우우우웅. 천년제 초대장이오. 흰빛에게. 크로마 위원장이 보냈소.', { face: 'normal' });
+    await c.say('nube', '우우우웅. 천년제 초대장이오. 순백의 손님에게. 크로마 위원장이 보냈소.', { face: 'normal' });
     await c.say('nube', '천년제에는 대륙의 모든 색이 모이오. 챔피언도, 사천왕도. 우우웅. 타시오.', { face: 'smile' });
     const rt = ST.route();
     await c.say('viola', '나도 갈 거야. 학원 대표로 천년제 마법 공연에 나가야 해. 대표단이랑 먼저 떠날게. …거기서 보자는 말은 아니야.', { face: 'blush' });
@@ -306,7 +306,7 @@
     await c.fade(true, { sec: 0.8 });
     c.music('rainbow');
     await c.narr('구름고래의 등은 폭신하고 차가웠다. 발밑으로 퍼플의 숲이, 레드의 화산이, 블루의 바다가 작아졌다.');
-    await c.say('toria', '찍… 나 날고 있어. 고래 등 위지만. 이것도 나는 거지? 그렇지?', { face: 'cry' });
+    await c.say('toria', '우와… 나 진짜 하늘을 날고 있어! 고래 등 위지만… 그래도 이것도 나는 거 맞지? 그렇지?', { face: 'cry' });
     await c.narr('토리아가 날개를 폈다. 바람이 날개 밑으로 들어왔다. 그러나 토리아는 떠오르지 않았다.\n뭔가 무거운 것이 토리아를 붙잡고 있었다. 가슴 어딘가에.');
     const R = OW.towns.rainbow;
     G.game.goto('world', px(R.x + 17), py(R.y + R.h - 2), 'up');

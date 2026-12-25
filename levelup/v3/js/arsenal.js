@@ -33,14 +33,14 @@
 
   /* ═════════ 마도구 (새 칸) ═════════ */
   // mag: 마법 배율 · cost: MP 소모 배율 · cast: 영창 시간 배율 · elb: 원소 강화 · chain: 번개 +대상 · blast: 불 폭발 배율 · echo: 한 번 더 · fx: 능력치
-  item('fc_twig', { type: 'focus', grade: 1, name: '견습생의 지팡이', mag: 1.1, col: '#a8784a', price: 600, desc: '마법 피해 ×1.1. 그린 학교 아이들이 쓰던 것.' });
-  item('fc_coral', { type: 'focus', grade: 2, name: '산호 지팡이', mag: 1.12, cost: 0.9, elb: { ice: 1.3 }, col: '#ff9aa8', price: 2800, req: { int: 4 }, desc: '마법 ×1.12, MP -10%, 얼음 마법 +30%.' });
-  item('fc_ember', { type: 'focus', grade: 2, name: '불씨 홀', mag: 1.12, elb: { fire: 1.35 }, blast: 1.6, col: '#ff8a4a', price: 3000, req: { int: 4 }, desc: '마법 ×1.12, 불 마법 +35%, 불덩이 폭발이 크다.' });
-  item('fc_orb', { type: 'focus', grade: 3, name: '라벤더 수정구', mag: 1.25, fx: { mpRegen: 0.5, int: 2 }, col: '#c49bff', price: 12500, req: { int: 10 }, desc: '마법 ×1.25, 지력 +2, MP가 조금씩 찬다.' });
-  item('fc_storm', { type: 'focus', grade: 3, name: '뇌운의 봉', mag: 1.2, chain: 2, elb: { bolt: 1.3 }, col: '#ffe88a', price: 15000, req: { int: 12 }, desc: '마법 ×1.2, 번개가 둘 더 옮고 +30%.' });
-  item('fc_moon', { type: 'focus', grade: 4, name: '달의 마도서', mag: 1.3, elb: { light: 1.4, dark: 1.4 }, fx: { int: 4 }, col: '#c8d8ff', price: 36000, req: { int: 16 }, desc: '마법 ×1.3, 지력 +4, 빛 · 어둠 마법 +40%.' });
-  item('fc_star', { type: 'focus', grade: 4, name: '별지기의 지팡이', mag: 1.35, cast: 0.7, echo: 0.15, col: '#fff0a8', req: { int: 18, lv: 26 }, desc: '마법 ×1.35, 영창 -30%, 15% 확률로 한 번 더.' });
-  item('fc_origin', { type: 'focus', grade: 5, name: '근원의 홀', mag: 1.55, cost: 0.8, echo: 0.1, fx: { int: 6 }, col: '#fffbe8', req: { int: 26, lv: 40 }, desc: '처음 빛을 부른 사람이 쥐었다는 홀. 마법 ×1.55, MP -20%, 지력 +6.' });
+  item('fc_twig', { type: 'focus', grade: 1, name: '견습생의 지팡이', mag: 1.12, col: '#a8784a', price: 600, desc: '마법 피해 ×1.12. 그린 학교 아이들이 쓰던 것.' });
+  item('fc_coral', { type: 'focus', grade: 2, name: '산호 지팡이', mag: 1.24, cost: 0.9, elb: { ice: 1.3 }, col: '#ff9aa8', price: 2800, req: { int: 4 }, desc: '마법 ×1.24, MP -10%, 얼음 마법 +30%.' });
+  item('fc_ember', { type: 'focus', grade: 2, name: '불씨 홀', mag: 1.26, elb: { fire: 1.35 }, blast: 1.6, col: '#ff8a4a', price: 3000, req: { int: 4 }, desc: '마법 ×1.26, 불 마법 +35%, 불덩이 폭발이 크다.' });
+  item('fc_orb', { type: 'focus', grade: 3, name: '라벤더 수정구', mag: 1.46, fx: { mpRegen: 0.65, int: 2 }, col: '#c49bff', price: 12500, req: { int: 10 }, desc: '마법 ×1.46, 지력 +2, MP가 조금씩 찬다.' });
+  item('fc_storm', { type: 'focus', grade: 3, name: '뇌운의 봉', mag: 1.42, chain: 2, elb: { bolt: 1.3 }, col: '#ffe88a', price: 15000, req: { int: 12 }, desc: '마법 ×1.42, 번개가 둘 더 옮고 +30%.' });
+  item('fc_moon', { type: 'focus', grade: 4, name: '달의 마도서', mag: 1.60, elb: { light: 1.4, dark: 1.4 }, fx: { int: 4 }, col: '#c8d8ff', price: 36000, req: { int: 16 }, desc: '마법 ×1.60, 지력 +4, 빛 · 어둠 마법 +40%.' });
+  item('fc_star', { type: 'focus', grade: 4, name: '별지기의 지팡이', mag: 1.65, cast: 0.7, echo: 0.15, col: '#fff0a8', req: { int: 18, lv: 26 }, desc: '마법 ×1.65, 영창 -30%, 15% 확률로 한 번 더.' });
+  item('fc_origin', { type: 'focus', grade: 5, name: '근원의 홀', mag: 1.88, cost: 0.8, echo: 0.12, fx: { int: 6 }, col: '#fffbe8', req: { int: 24, lv: 38 }, desc: '처음 빛을 부른 사람이 쥐었다는 홀. 마법 ×1.88, MP -20%, 지력 +6.' });
 
   /* ═════════ 새 마법 ═════════ */
   const SP = D.SPELLS;
@@ -227,7 +227,7 @@
       start(p) {
         const d = G.st.derive(S()), Wd = W(), v = Wd.view;
         const cx = Wd.rcx + v.w / 2, cy = Wd.rcy + v.h / 2 + 10;
-        C.spellFx.gravity({ x: cx - p.face[0] * 52, y: cy - p.face[1] * 40, z: p.z }, d, Math.atan2(p.face[1], p.face[0]), d.magMul * 1.6);
+        C.spellFx.gravity({ x: cx - p.face[0] * 52, y: cy - p.face[1] * 40, z: p.z }, d, Math.atan2(p.face[1], p.face[0]), d.magMul * 2.8);   // 영웅 등급에 맞게 (1.6 → 2.8)
         p.spx.dur = 0.4;
       },
       update(p) { return p.spx.t >= p.spx.dur; }, draw: 'cast',
@@ -295,7 +295,8 @@
   add('mg_siphon', T('마법', 5, 'mg_blood', '피의 영창', 4, 'MP가 모자라면 체력으로 건다 (MP 10 = 하트 ¼칸).', { gate: 'mg5', need: { int: 16 } }));
 
   /* ═════════ 가게 · 상자에 놓기 ═════════ */
-  const SHOP = D.SHOPS, put = (id, list) => { if (SHOP[id]) for (const k of list) if (!SHOP[id].items.includes(k)) SHOP[id].items.push(k); };
+  // 이야기 쪽(world)이 가게 목록을 새로 만들기도 해서(무지개 노점 등) 98_balance가 마지막에 한 번 더 놓는다
+  const LATE_A = [], SHOP = D.SHOPS, put = (id, list) => { LATE_A.push([id, list]); if (SHOP[id]) for (const k of list) if (!SHOP[id].items.includes(k)) SHOP[id].items.push(k); };
   put('green', ['fc_twig']);
   put('red', ['sw_axe', 'fc_ember', 'art_moonslash']);
   put('blue', ['sw_rapier', 'fc_coral', 'tome_poison']);
@@ -307,7 +308,7 @@
   put('black', ['sw_twin', 'bw_moon', 'fc_moon', 'tome_gravity']);
   put('colorful', ['art_blackhole']);
   // 영웅 · 전설: 던전 깊은 곳 · 숨은 곳 · 다시 도전 보상 (world/40_trials.js · 41_secrets.js)
-  G.arsenal = { TOP: { sword: ['sw_blood', 'sw_sky'], bow: ['bw_seeker', 'bw_heaven'], focus: ['fc_star', 'fc_origin'], spell: ['tome_blizzard'], art: ['art_thousand', 'art_galaxy', 'art_genesis'] } };
+  G.arsenal = { placeLate() { for (const [id, list] of LATE_A) { const sh = D.SHOPS[id]; if (sh) for (const k of list) if (!sh.items.includes(k)) sh.items.push(k); } }, TOP: { sword: ['sw_blood', 'sw_sky'], bow: ['bw_seeker', 'bw_heaven'], focus: ['fc_star', 'fc_origin'], spell: ['tome_blizzard'], art: ['art_thousand', 'art_galaxy', 'art_genesis'] } };
 
   /* ═════════ 아이콘 ═════════ */
   const H = G.hud, ic0 = H.icon, X = G.gfx, ICO = {};

@@ -1,0 +1,77 @@
+name: Build and Verify
+
+on:
+  push:
+    branches:
+      - claude/ui-trendy-liquid-glass-details-n9nk3r
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-verify:
+    name: Build & Verify Game
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build levelup.html
+        run: node levelup/v3/tools/build.js
+
+      - name: Verify built HTML (syntax, fonts, terms, modules)
+        run: |
+          node -e "
+          const fs = require('fs');
+          const vm = require('vm');
+          const html = fs.readFileSync('levelup.html', 'utf8');
+          const so = html.indexOf('<script>');
+          const sc = html.lastIndexOf('</script>');
+          if (so < 0 || sc < 0) throw new Error('Missing <script> boundary');
+          const body = html.slice(so + '<script>'.length, sc);
+          new vm.Script(body, { filename: 'levelup.js' });
+
+          const fontMatches = html.match(/@font-face\{font-family:'Galmuri/g) || [];
+          if (fontMatches.length < 3) throw new Error('Expected 3 Galmuri @font-face entries, got ' + fontMatches.length);
+
+          const forbidden = ['아스트라', '경험세', '렙업', '무한렙업', '징수탑', '빛 알갱이'];
+          for (const w of forbidden) {
+            const cnt = body.split(w).length - 1;
+            if (cnt > 0) throw new Error('Forbidden term found: ' + w + ' (' + cnt + ')');
+          }
+
+          const required = ['99j_relationship_web.js', '99m_ensemble_scenes.js', 'saveOnExit', 'rh-boss', 'rh-save-ind'];
+          for (const tok of required) {
+            if (!html.includes(tok)) throw new Error('Missing expected feature marker: ' + tok);
+          }
+
+          const bytes = Buffer.byteLength(html, 'utf8');
+          const lines = html.split('\n').length;
+          console.log('VERIFY OK | bytes=' + bytes + ' | lines=' + lines + ' | fonts=' + fontMatches.length);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+            '### 여명의 서약: 성광의 연대기 빌드 및 검증 통과\n' +
+            '- 파일: \`levelup.html\` (' + (bytes / 1024).toFixed(1) + ' KB, ' + lines + ' lines)\n' +
+            '- JS 문법 검사(\`vm.Script\`): 통과\n' +
+            '- Galmuri base64 폰트: ' + fontMatches.length + '종 확인\n' +
+            '- 금지어 검사: 0건\n' +
+            '- 핵심 모듈(관계도/합동장면/자동저장/DOM HUD): 확인 완료\n'
+          );
+          "
+
+      - name: Check committed levelup.html matches build output
+        run: git diff --exit-code levelup.html
+
+      - name: Upload levelup.html artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dawn-oath-game-html
+          path: levelup.html
+          retention-days: 14
