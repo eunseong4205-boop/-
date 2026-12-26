@@ -304,6 +304,100 @@
   }
   function warpAtTile(m, x, y) { for (const w of m.warps || []) if (x >= w.x && y >= w.y && x < w.x + (w.w || 1) && y < w.y + (w.h || 1)) return w; return null; }
 
+  /* ───────── 오버월드 도로 장애물 & 건물 문 앞 정리 ───────── */
+  function isWalkGround(m, tx, ty) {
+    if (!m.inb(tx, ty)) return false;
+    const i = m.i(tx, ty);
+    const p = PROP[m.ter[i]];
+    return !!(p && !p.s && !p.h && !m.solidExtra[i]);
+  }
+  function moveLightNear(m, oldTx, oldTy, newTx, newTy) {
+    const ox = oldTx * TS + 8, oy = oldTy * TS + 2;
+    const nx = newTx * TS + 8, ny = newTy * TS + 2;
+    for (const l of m.lights || []) {
+      if (Math.abs(l.x - ox) <= TS && Math.abs(l.y - oy) <= TS) { l.x = nx; l.y = ny; break; }
+    }
+  }
+  function isDoorProtected(b, tx, ty) {
+    if (!b || b.doorX == null || b.doorY == null || b.door === false) return false;
+    if (b.id === 'sec_green' || b.to === 'sec_green') return false;
+    return Math.abs(tx - b.doorX) <= 1 && ty === b.doorY;
+  }
+  function cleanRoadsAndDoors(m) {
+    const res = { roadRemoved: 0, roadMoved: 0, doorCleared: 0, doorMoved: 0, preservedBoulders: 0 };
+    if (!m || !m.overworld || !G.ow || !G.ow.roadTiles) return res;
+    const RT = G.ow.roadTiles, O = OB.O, DEF = OB.DEF;
+    const doorSet = new Set();
+    const doorMeta = new Map();
+    for (const b of m.buildings || []) {
+      if (b.doorX == null || b.doorY == null || b.door === false) continue;
+      if (b.id === 'sec_green' || b.to === 'sec_green') continue;
+      if (!b.to && !b.style) continue;
+      for (const dx of [-1, 0, 1]) {
+        const tx = b.doorX + dx, ty = b.doorY;
+        if (!m.inb(tx, ty)) continue;
+        const k = tx + ',' + ty;
+        doorSet.add(k);
+        doorMeta.set(k, b);
+      }
+    }
+    const relocate = (tx, ty, oid, preferOutOf) => {
+      const z0 = m.H(tx, ty);
+      const cands = [];
+      for (let r = 1; r <= 2; r++) {
+        for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+          if (Math.abs(dx) + Math.abs(dy) === 0) continue;
+          const nx = tx + dx, ny = ty + dy;
+          if (!m.inb(nx, ny)) continue;
+          const j = m.i(nx, ny);
+          if (RT[j] || doorSet.has(nx + ',' + ny) || m.obj[j] || !isWalkGround(m, nx, ny)) continue;
+          if (m.H(nx, ny) !== z0) continue;
+          let score = dx * dx + dy * dy;
+          if (preferOutOf != null) {
+            const outDir = tx < preferOutOf ? -1 : tx > preferOutOf ? 1 : 0;
+            if (outDir && Math.sign(dx) === outDir) score -= 0.4;
+          }
+          cands.push({ nx, ny, score });
+        }
+      }
+      cands.sort((a, b) => a.score - b.score);
+      if (!cands.length) return false;
+      const { nx, ny } = cands[0];
+      m.obj[m.i(nx, ny)] = oid;
+      if (oid === O.LAMP) moveLightNear(m, tx, ty, nx, ny);
+      return true;
+    };
+    // 1) 도로 위 고체 오브젝트 정리 (2장 산사태 바위 8개만 절대 보존)
+    for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+      const i = m.i(x, y);
+      if (!RT[i]) continue;
+      const oid = m.obj[i];
+      if (!oid) continue;
+      const d = DEF[oid];
+      if (!d || !d.solid) continue;
+      if (oid === O.BOULDER && x >= 244 && x <= 249 && y >= 393 && y <= 397) { res.preservedBoulders++; continue; }
+      m.obj[i] = 0;
+      if (oid === O.LAMP && relocate(x, y, oid, null)) res.roadMoved++;
+      else res.roadRemoved++;
+    }
+    // 2) 일반 건물 문 앞 (doorX ± 1, doorY) 고체 장애물 정리 (sec_green 베는 덤불 제외)
+    const movableDoorObjs = new Set([O.LAMP, O.FENCEH, O.FENCEV, O.WALLH, O.WALLV, O.BARREL, O.CRATE, O.POTS, O.PLANTER, O.BENCH]);
+    for (const k of doorSet) {
+      const [tx, ty] = k.split(',').map(Number);
+      const i = m.i(tx, ty);
+      const oid = m.obj[i];
+      if (!oid) continue;
+      const d = DEF[oid];
+      if (!d || !d.solid) continue;
+      const b = doorMeta.get(k);
+      m.obj[i] = 0;
+      if (movableDoorObjs.has(oid) && relocate(tx, ty, oid, b ? b.doorX : null)) res.doorMoved++;
+      else res.doorCleared++;
+    }
+    if ((res.roadRemoved || res.roadMoved || res.doorCleared || res.doorMoved) && m.dirtyAll) m.dirtyAll();
+    return res;
+  }
+
   /* ───────── 지도마다 한 번: 짓자마자 고친다 ───────── */
   function mainsOf(m) {
     const out = [];
@@ -327,6 +421,7 @@
     if (m && !checked.has(m) && !m.indoor && (m.overworld || m.dungeon || m.entry)) {
       checked.add(m);
       try {
+        if (m.overworld) m.sanRoads = cleanRoadsAndDoors(m);
         if (m.overworld) m.sanTowns = connectTowns(m);
         if (m.overworld) m.sanTraps = fixTraps(m);
         if (m.overworld) m.sanPaths = fixApproaches(m);
@@ -490,6 +585,54 @@
   // 이야기가 사람들을 다시 세울 때도 같은 사람이 둘이 되지 않게
   if (G.story && G.story.refreshPeople) { const rp0 = G.story.refreshPeople; G.story.refreshPeople = function () { const r = rp0.apply(this, arguments); try { dedupe(W()); } catch (e) { /* 무시 */ } return r; }; }
   /** 사람 · 소품 자리 바로잡기: 지도에 들어설 때와, 이야기가 사람들을 다시 세울 때 */
+  /** 실내 NPC가 고체 Decor와 동일 타일 또는 blockBox 겹치면 가까운 트인 비출구 바닥 타일로 이동 */
+  function fixIndoorNpcDecor(m, Wd) {
+    if (!m || !m.indoor) return;
+    const decs = Wd.ents.filter((e) => !e.dead && e.kind === 'decor' && e.solid && e.blockBox);
+    if (!decs.length) return;
+    const exits = new Set();
+    if (m.exit) { exits.add(m.exit.x + ',' + m.exit.y); exits.add(m.exit.x + ',' + (m.exit.y - 1)); }
+    for (const w of m.warps || []) {
+      for (let x = w.x; x < w.x + (w.w || 1); x++) {
+        exits.add(x + ',' + w.y);
+        exits.add(x + ',' + (w.y - 1));
+      }
+    }
+    const hitsDecor = (npc, px, py) => {
+      const ntx = Math.floor(px / TS), nty = Math.floor((py - 3) / TS);
+      const nb = { x: px - (npc.bw || 10) / 2, y: py - (npc.bh || 6), w: npc.bw || 10, h: npc.bh || 6 };
+      for (const d of decs) {
+        const db = d.blockBox();
+        if (!db) continue;
+        const dtx = Math.floor(d.x / TS), dty = Math.floor((d.y - 3) / TS);
+        if (ntx === dtx && nty === dty) return true;
+        if (hitR(nb, db)) return true;
+      }
+      return false;
+    };
+    const ppl = Wd.ents.filter((e) => e.npc && !e.dead && !e.follower && e !== Wd.player && !e.script && !e.vision);
+    for (const npc of ppl) {
+      if (!hitsDecor(npc, npc.x, npc.y)) continue;
+      const tx0 = Math.floor(npc.x / TS), ty0 = Math.floor((npc.y - 3) / TS);
+      let best = null, bd = 1e9;
+      for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) {
+        if (!dx && !dy) continue;
+        const tx = tx0 + dx, ty = ty0 + dy;
+        if (exits.has(tx + ',' + ty)) continue;
+        if (!freeTile(m, tx, ty)) continue;
+        const px = tx * TS + 8, py = ty * TS + 12;
+        if (hitsDecor(npc, px, py)) continue;
+        if (ppl.some((o) => o !== npc && Math.abs(o.x - px) < 14 && Math.abs(o.y - py) < 12)) continue;
+        if (Wd.propBlock && Wd.propBlock(px - 5, py - 6, 10, 6, npc)) continue;
+        const d = dx * dx + dy * dy + (dy < 0 ? 0.3 : 0);
+        if (d < bd) { bd = d; best = [px, py]; }
+      }
+      if (!best) continue;
+      npc.x = best[0]; npc.y = best[1];
+      if (npc.home) npc.home = { x: best[0], y: best[1] };
+      npc.z = zOf(m, npc);
+    }
+  }
   function placeFix(m, Wd) {
     const Pp = G.props, p = Wd.player;
     // 같은 사람이 둘: 먼저 선 이를 지운다 · 따라오는 동료와 서 있는 본인이 겹치면 따라오는 쪽을 쉰다
@@ -500,6 +643,8 @@
     }
     // 문 · 동굴 입구와 그 앞 칸을 막고 선 소품 · 사람은 옆으로 비킨다
     clearDoors(m, Wd);
+    // 실내 NPC가 고체 가구와 겹치면 가까운 트인 비출구 바닥 타일로 이동
+    fixIndoorNpcDecor(m, Wd);
     // 대륙: 계단 없는 고원 · 숲 속에 놓여 끝까지 가도 닿지 못할 명소 · 사람은 가까운 닿는 땅으로
     if (m.overworld) try { reachUsables(m, Wd); clearDoors(m, Wd); } catch (e) { console.error('reachUsables', e); }
     // 앞(남쪽)에서 다가설 수 없는 상자 · 표지판은 옆이나 뒤에서도 열고 읽게
@@ -666,5 +811,5 @@
     await c.fade(false, { sec: 0.35 });
     return done;
   }
-  G.sanity = { label, jumps, analyze, fixSinks, passI, passAll, carvePath, trapped, toGood, unembed, escape, fresh, mainsOf, linksOf };
+  G.sanity = { label, jumps, analyze, fixSinks, cleanRoadsAndDoors, passI, passAll, carvePath, trapped, toGood, unembed, escape, fresh, mainsOf, linksOf };
 })();

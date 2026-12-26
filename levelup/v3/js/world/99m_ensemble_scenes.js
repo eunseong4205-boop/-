@@ -61,6 +61,10 @@
     return [px + dx, py + dy];
   }
 
+  function isHeadless() {
+    return typeof document === 'undefined' || !document || !document.getElementById || !document.getElementById('stage');
+  }
+
   function arrangeCast(c, castIds) {
     const Wd = W(), p = Wd && Wd.player, m = Wd && Wd.map;
     const spawned = [];
@@ -84,6 +88,7 @@
       const rad = n >= 6 ? 44 : 34;
       const [sx, sy] = findFreeNear(m, p.x, p.y, Math.cos(ang) * rad, Math.sin(ang) * rad * 0.85, used);
       const cc = G.cast && G.cast.get ? G.cast.get(cid) : null;
+      const hasFade = !isHeadless() && typeof c.fade === 'function';
       const ent = c.spawn({
         cid,
         x: sx,
@@ -91,7 +96,7 @@
         name: (cc && cc.name) || cid,
         look: (cc && cc.look) || undefined,
         dir: 'down',
-        noEnter: true,
+        noEnter: hasFade,
       });
       if (ent) {
         ent._ensTemp = true;
@@ -102,9 +107,12 @@
     return { actors, spawned };
   }
 
-  function cleanupCast(spawned) {
+  function cleanupCast(spawned, noFade) {
     for (const e of spawned) {
-      if (e && e._ensTemp) e.dead = true;
+      if (e && e._ensTemp) {
+        if (noFade) e._noFade = true;
+        e.dead = true;
+      }
     }
   }
 
@@ -112,9 +120,12 @@
     const s = S();
     if (!s || !c || !sc) return null;
     const prevCinema = !!(G.cine && G.cine.isLetterbox && G.cine.isLetterbox());
+    const useFade = !isHeadless() && typeof c.fade === 'function';
     let stage = { actors: {}, spawned: [] };
+    let fadedOut = false;
     try {
       if (c.lock) c.lock(true);
+      if (useFade) { await c.fade(true, { sec: 0.3 }); fadedOut = true; }
       if (c.cinema && !prevCinema) await c.cinema(true);
       stage = arrangeCast(c, sc.cast || []);
       const A = stage.actors;
@@ -122,6 +133,7 @@
       for (const cid of (sc.cast || [])) {
         if (A[cid] && c.face) c.face(cid, 'hero');
       }
+      if (useFade) { await c.fade(false, { sec: 0.35 }); fadedOut = false; }
       if (c.banner) c.banner(sc.title, (replay ? '다시 떠올리는 장면 · ' : '합동 장면 · ') + (REGION_NAMES[sc.region] || sc.region), 2.2);
       if (c.wait) await c.wait(0.35);
       await sc.play(c, s, A);
@@ -133,8 +145,10 @@
       }
       return true;
     } finally {
-      cleanupCast(stage.spawned);
+      if (useFade && !fadedOut) { await c.fade(true, { sec: 0.3 }); fadedOut = true; }
+      cleanupCast(stage.spawned, useFade);
       if (c.cinema && !prevCinema) await c.cinema(false);
+      if (useFade && fadedOut) await c.fade(false, { sec: 0.35 });
       if (c.lock) c.lock(false);
     }
   }

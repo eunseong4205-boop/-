@@ -87,17 +87,25 @@
   function snap() { if (!W.player || !W.map) return; const [x, y] = camTarget(); W.cam.x = x; W.cam.y = y; }
   function updateCam(dt) {
     const c = W.cam;
-    const [tx, ty] = camTarget();
-    const k = c.lock && c.lock.speed ? c.lock.speed : 10;
-    c.x = U.lerp(c.x, tx, Math.min(1, dt * k));
-    c.y = U.lerp(c.y, ty, Math.min(1, dt * k));
+    const cine = G.cine;
+    const camAnim = !!(cine && cine.isCamAnimating && cine.isCamAnimating());
+    const panAnim = !!(camAnim && cine._pan && !cine._pan.done);
+    const zoomAnim = !!((camAnim && cine._zoom && !cine._zoom.done) || (cine && cine.zoomLock != null));
+    if (!panAnim) {
+      const [tx, ty] = camTarget();
+      const k = c.lock && c.lock.speed ? c.lock.speed : 10;
+      c.x = U.lerp(c.x, tx, Math.min(1, dt * k));
+      c.y = U.lerp(c.y, ty, Math.min(1, dt * k));
+    }
     const shOff = G.state && G.state.settings && G.state.settings.shake === false ? 0.35 : 1;
     if (c.shakeT > 0) { c.shakeT -= dt; const a = c.shake * Math.min(1, c.shakeT * 6) * shOff; c.sx = (Math.random() - 0.5) * 2 * a; c.sy = (Math.random() - 0.5) * 2 * a; }
     else { c.sx = 0; c.sy = 0; }
     c.px = U.lerp(c.px || 0, 0, Math.min(1, dt * 16)); c.py = U.lerp(c.py || 0, 0, Math.min(1, dt * 16));
-    if (c.zoomHold > 0) c.zoomHold -= dt; else c.zoomTarget = 1;
-    c.zoom = U.lerp(c.zoom || 1, c.zoomTarget || 1, Math.min(1, dt * (c.zoomHold > 0 ? (c.zoomSpd || 10) : 5)));
-    if (Math.abs(c.zoom - 1) < 0.001 && c.zoomTarget === 1) c.zoom = 1;
+    if (!zoomAnim) {
+      if (c.zoomHold > 0) c.zoomHold -= dt; else c.zoomTarget = 1;
+      c.zoom = U.lerp(c.zoom || 1, c.zoomTarget || 1, Math.min(1, dt * (c.zoomHold > 0 ? (c.zoomSpd || 10) : 5)));
+      if (Math.abs(c.zoom - 1) < 0.001 && c.zoomTarget === 1) c.zoom = 1;
+    }
   }
   function shake(amp, sec) { W.cam.shake = Math.max(W.cam.shakeT > 0 ? W.cam.shake : 0, amp); W.cam.shakeT = Math.max(W.cam.shakeT, sec || 0.2); }
   function punch(dx, dy) { const k = G.state && G.state.settings && G.state.settings.shake === false ? 0.3 : 1; W.cam.px = U.clamp((W.cam.px || 0) + dx * k, -6, 6); W.cam.py = U.clamp((W.cam.py || 0) + dy * k, -6, 6); }

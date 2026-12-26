@@ -23,15 +23,15 @@
   ST.goalText = function () { const g = ST.goal(); return g ? g.text : ''; };
   /** 다른 지도로 들어가는 길이 문이 아닌 곳(무한호처럼): ST.entries[지도] = () => ({ map, x, y }) 또는 { via: 거쳐 가는 지도 } */
   ST.entries = {};
-  /** 목표를 지금 지도 위의 자리로 옮겨 본다: 목표가 다른 지도에 있으면 그리로 가는 문(대륙이면 그 집 문 · 무한호, 실내 · 던전이면 출구) */
-  ST.goalOn = function (mapId) {
-    const g = ST.goal(); if (!g || !g.map || g.map === mapId) return g;
+  /** 목표 객체를 지정 지도 좌표로 투영: 다른 지도에 있으면 그리로 가는 문(대륙이면 집 문 · 무한호, 실내 · 던전이면 출구) */
+  ST.projectGoal = function (g, mapId) {
+    if (!g || !g.map || !mapId || g.map === mapId) return g || null;
     let m; try { m = G.build.get(mapId); } catch (e) { return null; }
     if (!m) return null;
     const ok = (w) => { try { return !w.cond || w.cond(); } catch (e) { return false; } };
     const at = (x, y) => Object.assign({}, g, { map: mapId, x, y, via: true });
     const door = (mm, to) => (mm.warps || []).find((w) => w.to === to && ok(w));
-    // 목표 지도로 들어가는 자리(대륙 쪽): 문, 따로 적어 둔 길, 거쳐 가는 지도의 문 — 두 단계까지
+    // 목표 지도로 들어가는 자리(대륙 쪽): 문, 따로 적어 둔 길, 거쳐 가는 지도의 문 — 세 단계까지
     const entry = (to, depth) => {
       const e = ST.entries[to];
       if (e && typeof e === 'function') { const r = e(); if (r && r.map === mapId) return [r.x, r.y]; }
@@ -42,6 +42,193 @@
     const r = entry(g.map, 0); if (r) return at(r[0], r[1]);
     if (!m.overworld) { const w = (m.warps || []).find((w2) => (w2.exit || w2.to === 'world') && ok(w2)); if (w) return at(w.x, w.y - 1); }
     return null;
+  };
+  /** 목표를 지금 지도 위의 자리로 옮겨 본다: ST.projectGoal 위임 */
+  ST.goalOn = function (mapId) {
+    const g = ST.goal();
+    return ST.projectGoal(g, mapId);
+  };
+  const REGION_HINT_MAP = [
+    ['단풍', 'amber'], ['메아리', 'amber'], ['amber', 'amber'],
+    ['안개', 'mist'], ['물안개', 'mist'], ['늪', 'mist'], ['습지', 'mist'], ['mist', 'mist'],
+    ['알록달록', 'colorful'], ['colorful', 'colorful'],
+    ['무지개', 'rainbow'], ['rainbow', 'rainbow'],
+    ['화이트', 'white'], ['백은', 'white'], ['설원', 'white'], ['white', 'white'],
+    ['그레이', 'gray'], ['은빛', 'gray'], ['gray', 'gray'],
+    ['블랙', 'black'], ['검은', 'black'], ['black', 'black'],
+    ['퍼플', 'purple'], ['라벤더', 'purple'], ['거울', 'purple'], ['purple', 'purple'],
+    ['옐로', 'yellow'], ['사막', 'yellow'], ['바자르', 'yellow'], ['참새', 'yellow'], ['yellow', 'yellow'],
+    ['블루', 'blue'], ['항구', 'blue'], ['등대', 'blue'], ['blue', 'blue'],
+    ['레드', 'red'], ['붉은', 'red'], ['용광로', 'red'], ['red', 'red'],
+    ['그린', 'green'], ['green', 'green'],
+  ];
+  function resolveWorldPersonPos(sp, s) {
+    if (!sp) return null;
+    let x = sp.x, y = sp.y;
+    if (typeof sp.at === 'function') {
+      try {
+        const pos = sp.at(s);
+        if (Array.isArray(pos) && Number.isFinite(pos[0]) && Number.isFinite(pos[1])) { x = pos[0]; y = pos[1]; }
+      } catch (_) { /* 헤드리스 폴백 */ }
+    }
+    if (Number.isFinite(x) && Number.isFinite(y)) return { map: 'world', x, y };
+    return null;
+  }
+  function resolveRegionKeyFromText(text) {
+    if (!text) return null;
+    const str = String(text);
+    for (const [kw, key] of REGION_HINT_MAP) {
+      if (str.includes(kw)) return key;
+    }
+    return null;
+  }
+  function townPlazaPos(reg) {
+    const towns = G.ow && G.ow.towns;
+    if (!towns || !reg || !towns[reg]) return null;
+    const t = towns[reg];
+    if (t.plaza && Number.isFinite(t.plaza.x) && Number.isFinite(t.plaza.y)) {
+      return { map: 'world', x: t.plaza.x, y: t.plaza.y };
+    }
+    if (Number.isFinite(t.x) && Number.isFinite(t.y)) {
+      return { map: 'world', x: t.x + ((t.w || 0) >> 1), y: t.y + ((t.h || 0) >> 1) };
+    }
+    return null;
+  }
+  /** 서브 의뢰의 월드 목표 좌표 해석: D.QUESTS[qid].target 우선, 없으면 who/region으로 실제 좌표 탐색 */
+  ST.subQuestTarget = function (s, qid) {
+    const cur = s || S();
+    const q = G.data && G.data.QUESTS && G.data.QUESTS[qid];
+    if (!q) return null;
+    if (q.target) {
+      const raw = typeof q.target === 'function' ? q.target(cur) : q.target;
+      if (raw && Number.isFinite(raw.x) && Number.isFinite(raw.y)) {
+        return { map: raw.map || 'world', x: raw.x, y: raw.y };
+      }
+    }
+    const worldPeople = (ST.people && Array.isArray(ST.people.world)) ? ST.people.world : [];
+    const who = q.who ? String(q.who).trim() : '';
+    if (who && worldPeople.length) {
+      const hit = worldPeople.find((sp) => {
+        if (!sp) return false;
+        const sid = sp.id ? String(sp.id) : '';
+        if (sid && sid === who) return true;
+        const castName = (sp.id && G.cast && typeof G.cast.name === 'function') ? (G.cast.name(sp.id) || '') : '';
+        const nm = sp.name || castName || '';
+        if (!nm) return false;
+        const cleanNm = nm.split(' ')[0];
+        return who === nm || who.includes(nm) || (cleanNm.length >= 2 && who.includes(cleanNm)) || nm.includes(who);
+      });
+      if (hit) {
+        const pos = resolveWorldPersonPos(hit, cur);
+        if (pos) return pos;
+      }
+    }
+    const descStr = typeof q.desc === 'function' ? (() => { try { return String(q.desc(cur) || ''); } catch (_) { return ''; } })() : String(q.desc || '');
+    const reg = resolveRegionKeyFromText(q.region)
+      || resolveRegionKeyFromText(who)
+      || resolveRegionKeyFromText(q.name)
+      || resolveRegionKeyFromText(descStr);
+    if (reg) {
+      const tp = townPlazaPos(reg);
+      if (tp) return tp;
+    }
+    return townPlazaPos('green');
+  };
+  function isBranchQuestActive(s, qid) {
+    if (!s || !qid || !G.branchQuests) return false;
+    if (typeof G.branchQuests.getTarget === 'function') {
+      if (G.branchQuests.getTarget(s, qid)) return true;
+    }
+    if (typeof G.branchQuests.listStarted === 'function') {
+      const hit = G.branchQuests.listStarted(s).find((q) => q.id === qid);
+      if (hit) return hit.status === 'on';
+    }
+    return !!(s.quests && s.quests[qid] && s.quests[qid].st === 'on' && !(s.flags && s.flags['bq:' + qid]));
+  }
+  function isBranchQuestId(qid) {
+    return !!(qid && G.branchQuests && G.branchQuests.QUEST_MAP && G.branchQuests.QUEST_MAP[qid]);
+  }
+  /** 현재 HUD·지도에 추적 중인 의뢰 참조 반환 ({ cat: 'main'|'sub'|'branch', id }) */
+  ST.trackedQuest = function (s) {
+    const cur = s || S();
+    const ref = cur && cur.trackedQuest;
+    if (ref && typeof ref === 'object' && ref.cat && ref.id) {
+      if (ref.cat === 'main') return { cat: 'main', id: 'main' };
+      if (ref.cat === 'sub' && !isBranchQuestId(ref.id)) {
+        const qst = cur.quests && cur.quests[ref.id];
+        if (qst && qst.st === 'on') return { cat: 'sub', id: ref.id };
+      }
+      if (ref.cat === 'branch' && isBranchQuestActive(cur, ref.id)) {
+        return { cat: 'branch', id: ref.id };
+      }
+    }
+    if (cur && cur.bqPin && isBranchQuestActive(cur, cur.bqPin)) {
+      return { cat: 'branch', id: cur.bqPin };
+    }
+    return { cat: 'main', id: 'main' };
+  };
+  /** HUD·지도 추적 대상 변경 및 s.bqPin · DOM HUD 즉시 동기화 */
+  ST.setTrackedQuest = function (s, ref) {
+    const cur = s || S();
+    if (!cur) return { cat: 'main', id: 'main' };
+    if (!ref || ref.cat === 'main') {
+      cur.trackedQuest = { cat: 'main', id: 'main' };
+      cur.bqPin = null;
+    } else if (ref.cat === 'branch' && ref.id) {
+      cur.trackedQuest = { cat: 'branch', id: ref.id };
+      cur.bqPin = ref.id;
+    } else if (ref.cat === 'sub' && ref.id) {
+      cur.trackedQuest = { cat: 'sub', id: ref.id };
+      cur.bqPin = null;
+    } else {
+      cur.trackedQuest = { cat: 'main', id: 'main' };
+      cur.bqPin = null;
+    }
+    try {
+      if (G.hud && typeof G.hud.syncDomQuest === 'function') G.hud.syncDomQuest(cur);
+    } catch (_) { /* 헤드리스 폴백 */ }
+    return cur.trackedQuest;
+  };
+  /** 현재 추적 중인 의뢰의 목표를 지정 지도로 투영해 반환 */
+  ST.trackedGoal = function (mapId) {
+    const cur = S();
+    const mid = mapId || (G.world && G.world.map && G.world.map.id) || 'world';
+    const ref = ST.trackedQuest(cur);
+    if (ref.cat === 'branch' && G.branchQuests && typeof G.branchQuests.getTarget === 'function') {
+      const bt = G.branchQuests.getTarget(cur, ref.id);
+      if (bt) return ST.projectGoal(bt, mid);
+    }
+    if (ref.cat === 'sub') {
+      const q = G.data && G.data.QUESTS && G.data.QUESTS[ref.id];
+      const qst = cur && cur.quests && cur.quests[ref.id];
+      if (q && qst && qst.st === 'on') {
+        const tgt = ST.subQuestTarget(cur, ref.id);
+        if (tgt) {
+          const desc = typeof q.desc === 'function' ? (() => { try { return q.desc(cur) || ''; } catch (_) { return ''; } })() : (q.desc || '');
+          const raw = {
+            cat: 'sub',
+            id: ref.id,
+            title: q.name || ref.id,
+            text: desc || q.who || '서브 의뢰 진행 중',
+            map: tgt.map || 'world',
+            x: tgt.x,
+            y: tgt.y,
+            col: '#78e4a8',
+          };
+          return ST.projectGoal(raw, mid);
+        }
+      }
+    }
+    const mg = ST.goal();
+    if (!mg) return null;
+    const ch = ST.chapter((cur && cur.ch) || 'c1');
+    const mainRaw = Object.assign({}, mg, {
+      cat: 'main',
+      id: 'main',
+      title: ch && ch.title ? (ch.no ? ch.no + ' ' : '') + ch.title : '여명의 여정',
+      col: '#ffd85a',
+    });
+    return ST.projectGoal(mainRaw, mid);
   };
   ST.routeNote = function () {
     const r = S().route; const tot = r.dawn + r.order + r.night;

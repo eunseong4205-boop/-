@@ -6,6 +6,7 @@
   const $ = (id) => document.getElementById(id);
 
   const GM = { scene: 'boot', acc: 0, last: 0, fps: 60, frames: 0, fpsT: 0, scale: 1 };
+  let pendingAutosave = false;
   G.ui = G.ui || { blocking: () => false };
   G.script = G.script || { running: false };
 
@@ -75,6 +76,7 @@
   function tick(dt) {
     safe('input', () => I.update(dt));
     if (G.script && G.script.update) safe('script', () => G.script.update(dt));
+    if (pendingAutosave && !(G.script && (G.script.busy || G.script.running))) safe('flushSave', flushPendingAutosave);
     if (GM.scene === 'play') {
       if (G.ui && G.ui.update) safe('ui', () => G.ui.update(dt));
       let paused = false; safe('paused', () => { paused = !!(G.ui.paused && G.ui.paused()); });
@@ -190,8 +192,13 @@
     if (m.def && m.def.onEnter) m.def.onEnter(m);
     if (G.story && G.story.onEnter) G.story.onEnter(m);
     if (G.st && typeof G.st.captureSafe === 'function') G.st.captureSafe(s);
-    if (G.st && s.settings && s.settings.autosave !== false && !(G.script && (G.script.busy || G.script.running)) && !G.st.load('auto')) {
-      G.st.save(s, false, 'auto', { silent: true });
+    if (G.st && (!s.settings || s.settings.autosave !== false)) {
+      if (G.script && (G.script.busy || G.script.running)) {
+        pendingAutosave = true;
+      } else {
+        const savedOk = G.st.save(s, false, 'auto', { silent: true, reason: 'goto' });
+        if (savedOk) pendingAutosave = false;
+      }
     }
   }
   /* ───────── 처음 대륙을 지을 때: 몇 초 걸리므로 「펼치는 중」을 먼저 그려 보이고 짓는다 ───────── */
@@ -215,7 +222,9 @@
       const target = G.build.MAPS[w.to];
       if (tx == null && target) { const m2 = G.build.get(w.to); if (m2.entry) { tx = (m2.entry.x - 8) / TS; ty = (m2.entry.y - 12) / TS; } }
       goto(w.to, tx * TS + 8, ty * TS + 12, w.dir || (w.exit ? 'down' : 'up'));
-      if (G.state.settings.autosave !== false) G.st.save(G.state, true);   // 문을 지날 때 (다른 장면은 돌고 있지 않다)
+      if (!G.state.settings || G.state.settings.autosave !== false) {
+        if (G.st.save(G.state, true, 'auto', { reason: 'warp' })) pendingAutosave = false;
+      }
       await c.fade(false, { sec: 0.22 });
     });
   }
@@ -280,12 +289,27 @@
     if (GM.scene !== 'play' || !G.state || !W.map) return false;
     const s = G.state;
     const allow = !s.settings || s.settings.autosave !== false;
-    if (reason === 'timer') {
-      if (!allow) return false;
-      return !!(G.st && G.st.save && G.st.save(s, false, 'auto', { label: '자동 저장됨' }));
-    }
     if (!allow) return false;
-    return !!(G.st && typeof G.st.saveOnExit === 'function' ? G.st.saveOnExit(s) : (G.st && G.st.save && G.st.save(s, true)));
+    if (reason === 'timer' || reason === 'interval') {
+      if (G.script && (G.script.busy || G.script.running)) {
+        pendingAutosave = true;
+        return false;
+      }
+      const ok = !!(G.st && G.st.save && G.st.save(s, false, 'auto', { label: '자동 저장됨', reason }));
+      if (ok) pendingAutosave = false;
+      return ok;
+    }
+    return !!(G.st && typeof G.st.saveOnExit === 'function' ? G.st.saveOnExit(s) : (G.st && G.st.save && G.st.save(s, true, 'auto', { reason: reason || 'exit' })));
+  }
+  function flushPendingAutosave() {
+    if (!pendingAutosave) return false;
+    if (GM.scene !== 'play' || !G.state || !W.map) return false;
+    const s = G.state;
+    if (s.settings && s.settings.autosave === false) { pendingAutosave = false; return false; }
+    if (G.script && (G.script.busy || G.script.running)) return false;
+    const ok = !!(G.st && G.st.save && G.st.save(s, false, 'auto', { label: '자동 저장됨', reason: 'flush' }));
+    if (ok) pendingAutosave = false;
+    return ok;
   }
   function toTitle(opts) {
     if (!(opts && opts.skipSave) && GM.scene === 'play' && G.state && W.map) {
@@ -300,25 +324,30 @@
     syncHudVisibility();
     G.ui.title();
   }
-  let posT = 0, autoSaveT = 30;
+  let posT = 0, autoSaveT = 15;
   function trackPos(dt) {
     posT -= dt;
     if (posT <= 0) {
       posT = 1;
       const p = W.player, s = G.state;
       if (p && W.map && s && p.state !== 'fall' && p.state !== 'jump' && !p.onStairs) {
-        s.x = p.safe.x; s.y = p.safe.y; s.map = W.map.id;
-        if (G.st && typeof G.st.captureSafe === 'function') G.st.captureSafe(s);
+        const sx = p.safe && Number.isFinite(p.safe.x) ? p.safe.x : (Number.isFinite(p.x) ? p.x : null);
+        const sy = p.safe && Number.isFinite(p.safe.y) ? p.safe.y : (Number.isFinite(p.y) ? p.y : null);
+        if (sx != null && sy != null) {
+          s.x = sx; s.y = sy; s.map = W.map.id;
+          if (G.st && typeof G.st.captureSafe === 'function') G.st.captureSafe(s);
+        }
       }
     }
     autoSaveT -= dt;
     if (autoSaveT <= 0) {
-      autoSaveT = 30;
+      autoSaveT = 15;
       autoSaveNow('timer');
     }
   }
 
   let _saveBound = false;
+  let _realSaveTimer = 0;
   function boot(hot) {
     I.bindTouch(); if (I.bindMouse) I.bindMouse();
     if (G.combat) G.combat.makeIcons();
@@ -332,16 +361,51 @@
       if (typeof document !== 'undefined' && document.addEventListener) {
         document.addEventListener('visibilitychange', () => { if (document.hidden) autoSaveNow('hide'); });
       }
+      addEventListener('keydown', (e) => {
+        if (!e || e.key !== 'F5') return;
+        if (GM.scene !== 'play' || !G.state || !(G.state.map || (W && W.map))) return;
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        if (G.input && G.input.capturing) return;
+        const ok = !!(G.st && typeof G.st.saveNow === 'function'
+          ? G.st.saveNow(G.state, 'auto', { label: '빠른 저장 완료', reason: 'quick' })
+          : (G.st && G.st.save && G.st.save(G.state, true, 'auto', { label: '빠른 저장 완료', reason: 'quick' })));
+        if (ok) {
+          pendingAutosave = false;
+          if (G.audio && typeof G.audio.sfx === 'function') G.audio.sfx('save');
+          if (G.ui && typeof G.ui.toast === 'function') G.ui.toast('빠른 저장 완료 (F5)', 'good', 'quicksave');
+          if (G.ui && G.ui.modal && G.ui.modal.tab === 'opt' && typeof G.ui.refresh === 'function') G.ui.refresh();
+        } else if (G.ui && typeof G.ui.toast === 'function') {
+          G.ui.toast('저장하지 못했다', 'bad', 'quicksave');
+        }
+      });
+      if (typeof setInterval === 'function' && !_realSaveTimer) {
+        _realSaveTimer = setInterval(() => {
+          if (GM.scene === 'play' && G.state && W.map) autoSaveNow('interval');
+        }, 20000);
+      }
     }
     resize();
     GM.debug = /debug/.test(location.search) || (hot && hot.debug);
     if (/dev/.test(location.search)) startDev();
     else if (G.game.start) G.game.start(hot);
     else G.ui.title();
+    if (G.st && typeof G.st.hydrateFromBackup === 'function') {
+      Promise.resolve(G.st.hydrateFromBackup()).then((restored) => {
+        if (restored && GM.scene === 'title' && G.ui && typeof G.ui.title === 'function') {
+          G.ui.title();
+        }
+      }).catch(() => {});
+    }
     requestAnimationFrame(frame);
   }
 
-  Object.assign(GM, { boot, resize, devMap, startDev, makePlayer, goto, prepare, useWarp, newGame, continueGame, onDeath, toTitle, autoSaveNow });
+  Object.defineProperty(GM, 'pendingAutosave', {
+    get: () => pendingAutosave,
+    set: (v) => { pendingAutosave = !!v; },
+    enumerable: true,
+    configurable: true,
+  });
+  Object.assign(GM, { boot, resize, devMap, startDev, makePlayer, goto, prepare, useWarp, newGame, continueGame, onDeath, toTitle, autoSaveNow, flushPendingAutosave });
   // 다른 모듈이 먼저 G.game에 붙인 것(start 등)을 살리고, 이후로는 같은 객체를 쓴다
   G.game = Object.assign(GM, G.game || {});
 })();

@@ -1,7 +1,7 @@
 /* 제6장 「천년제」 — 하늘섬 무지개 · 천년제 · 무지개 서커스 · 구름 투기장 · 도장 모으기 · 구름 신전 · 봉헌식
-   구름고래를 타고 온 흰빛. 대륙의 모든 색이 모인 축제에서 지금까지 만난 사람들을 다시 만난다.
+   구름고래를 타고 온 백광. 대륙의 모든 색이 모인 축제에서 지금까지 만난 사람들을 다시 만난다.
    크로마 위원장의 부탁(구름 신전의 불씨) → 광대 롤로의 비밀(무지개 기둥은 가장 큰 봉납탑) →
-   봉헌식 밤, 그라우스의 반란 → 모두가 보는 앞에서 흰빛이 깨어난다 → 카이론 → 세 사람이 손을 내민다(두 번째 길이 굳는다) */
+   봉헌식 밤, 그라우스의 반란 → 모두가 보는 앞에서 성광이 깨어난다 → 카이론 → 세 사람이 손을 내민다(두 번째 길이 굳는다) */
 (function () {
   'use strict';
   const G = globalThis.G;
@@ -373,7 +373,7 @@
     c.gold(-100); c.sfx('spin');
     await c.wait(1.2);
     const r = Math.random();
-    if (r < 0.05) { c.gold(1000); ST.burst(n.x, n.y - 80, '#ffd84a'); await c.say(n, '…대박이군. 천 골드. 공짜는 없다고 했지만, 운은 공짜다. 가끔은.', { face: 'shock' }); }
+    if (r < 0.05) { c.gold(1000); ST.burst(n.x, n.y - 80, '#ffd84a'); await c.say(n, '…제법이군. 천 골드다. 공짜는 없다고 했지만, 행운은 가끔 셈 밖에서 굴러오지.', { face: 'shock' }); }
     else if (r < 0.3) { await c.getItem('potion_g'); await c.say(n, '초록 영약. 원가는 비밀이다.', { face: 'smirk' }); }
     else if (r < 0.6) { await c.getItem('arrows10'); await c.say(n, '화살 열 개. 본전은 못 찾았군.', { face: 'smile' }); }
     else await c.say(n, '꽝. 꽝도 인생이다. 금화왕이 꽝이 제일 많다는 거 알아? 그래서 금화왕이지.', { face: 'smirk' });
@@ -453,7 +453,7 @@
     await c.say(n, '거짓말! 카렐이 먼저 뛰었어! …그런데 형, 투기장 나가? 나가면 나 응원할게! 목검 들고!', { face: 'happy' });
     if (f('c6_kids_q')) { await c.say('toria', '찍. 마리엔 아줌마가 울기 직전이야. 초록 노점으로 돌아가.', { face: 'angry' }); await c.say(n, '…힝. 알았어. 대신 형 시합은 꼭 볼 거야!', { face: 'sad' }); c.flag('c6_kids'); }
   } });
-  ST.person('r_arena', { id: 'karel', x: 4, y: 6, dir: 'right', when: () => festival() && !f('c6_kids'), talk: async (c, n) => { await c.say(n, '베르나는 전설이 될 거래. 나는 베르나보다 먼저 될 거야. …근데 전설은 어떻게 돼?', { face: 'think' }); } });
+  ST.person('r_arena', { id: 'karel', x: 4, y: 6, dir: 'right', when: () => festival() && !f('c6_kids'), talk: async (c, n) => { await c.say(n, '베르나는 대륙에 이름 남길 검사가 될 거래. 나는… 그런 거창한 것보단 베르나 옆에서 길 안 잃고 끝까지 따라가는 쪽이 나아.', { face: 'smile' }); } });
 
   /* ───────── 눈금 맞추기 (망치 · 활 시위 등) ───────── */
   class Gauge extends G.ent.Ent {
@@ -723,7 +723,7 @@
     await c.say(n0(gr), '챔피언께선 흑점까지 백이십 일이라고 하셨다. 탑 천 개로 막겠다는 거지. 나는 다른 답을 냈다.', { face: 'smirk' });
     await c.say(n0(gr), '[r]백광 하나면 탑 천 개보다 낫다.[/] 그 빛을 챔피언께 바치면 나는 단장이 되고, 내가 가지면 — 내가 챔피언이다.', { face: 'smirk' });
     await c.say(n0(cs), '그라우스! 이건 명령에 없다! 무기를 내려놓아라!', { face: 'angry' });
-    await c.say(n0(gr), '명령? 꼬마 감찰관. 원부엔 명령보다 숫자가 먼저다. 잿빛 장부단, 기둥을 끝까지 올려라!', { face: 'angry' });
+    await c.say(n0(gr), '명령? 꼬마 감찰관. 원부엔 명령보다 숫자가 먼저다. 잿빛 징수단, 기둥을 끝까지 올려라!', { face: 'angry' });
     c.filter('drain'); c.sfx('drain');
     await c.narr('기둥이 울부짖었다. 고리가 하얗게 달아올랐다. 광장의 사람들이 하나둘 무릎을 꿇는다. 색이 연기처럼 기둥으로 빨려 올라간다.');
     await c.say(n0(vi), '…몸이, 무거워. 마법이 안 나와…!', { face: 'cry' });
@@ -775,17 +775,17 @@
     c.flag('white_hair');
     if (G.world.player) G.world.player.look = ST.heroLook(s);
     await c.wait(0.6);
-    await c.narr('흰빛이 터졌다. 기둥 속 천 년 치 빛이 한꺼번에 되돌아 나온다. 광장으로. 사람들에게로. 무릎 꿇은 이들의 머리칼에, 뺨에, 옷깃에 — 색이 돌아온다.');
+    await c.narr('백광이 터졌다. 기둥 속 천 년 치 빛이 한꺼번에 되돌아 나온다. 광장으로. 사람들에게로. 무릎 꿇은 이들의 머리칼에, 뺨에, 옷깃에 — 색이 돌아온다.');
     c.filter('bright');
     await c.narr('기둥의 고리가 하나씩 깨진다. 빨강. 주황. 노랑. 초록. 파랑. 남색. 보라.\n마지막으로, 기둥이 가운데에서 부러졌다.');
     c.flag('pillar_broken');
     for (const e of G.world.ents) if (e.kind === 'building' && e.special === 'pillar') e.art = G.build.SPECIAL.pillar({ broken: true });
     G.st.learnSpell(s, 'light');
-    await c.say(null, '[w]흰빛[/]이 깨어났다! 숨은 것을 드러내고 망자와 어둠을 기절시킨다. 앞머리 한 가닥이 하얗게 셌다.', { style: 'sys' });
+    await c.say(null, '[w]백광[/]이 깨어났다! 숨은 것을 드러내고 망자와 어둠을 기절시킨다. 앞머리 한 가닥이 하얗게 셌다.', { style: 'sys' });
     await c.wait(0.6);
     c.camOn(ro, 2);
     await c.say(n0(ro), '…어? 어어? 손이… 손등이… 살구색이야. 칠하지 않았는데.', { face: 'shock' });
-    await c.say(n0(ro), '색이다. 내 색이다. 하하… 하하하…', { face: 'cry' });
+    await c.say(n0(ro), '…색이야. 칠한 분장이 아닌, 내 손등의 색이야. 세상에…', { face: 'cry' });
     c.camFree();
     c.filter('');
     // 카이론

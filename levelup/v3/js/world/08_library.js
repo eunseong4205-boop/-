@@ -1,7 +1,7 @@
 /* 서재: 세계를 이해하게 돕는 글 — 수첩 › 서재에 모인다
    얻는 곳: 블루 대도서관 책장(갈래마다 한 칸) · 마을 집 책장 · 처음 들어선 지역 · 들판의 발견 · 처음부터 가진 안내서
    갈래: 안내(조작 · 규칙) · 세계 · 지역 · 역사 · 이야기 · 도감
-   글마다 { cat, title, by, src: 'start'|'lib'|'shelf'|'region'|'find', reg, ch(이 장부터 책장에 꽂힘), pages[] }
+   글마다 { cat, title, by, src: 'start'|'lib'|'shelf'|'region'|'find', reg, ch(이 장(章)에서부터 책장에 꽂힘), pages[] }
    G.lib.learn(s, id) → 처음이면 true (알림은 부르는 쪽에서) · G.lib.pick(s, o) → 아직 안 읽은 글 하나 */
 (function () {
   'use strict';
@@ -9,7 +9,7 @@
   const D = G.data;
   const L = D.LIBRARY = {};
   const add = (id, o) => { L[id] = Object.assign({ id, src: 'lib', ch: 'c1', by: '' }, o); };
-  const CATS = [['guide', '안내'], ['world', '세계'], ['region', '지역'], ['history', '역사'], ['tale', '이야기'], ['beast', '도감']];
+  const CATS = [['guide', '안내'], ['world', '세계'], ['region', '지역'], ['history', '역사'], ['tale', '이야기'], ['beast', '도감'], ['memoir', '서한·수기'], ['arcane', '금서·학술']];
 
   /* ───────── 안내 ───────── */
   add('g_note', { cat: 'guide', src: 'start', title: '비전 수첩 쓰는 법', by: '에벨린 할머니의 글씨', pages: [

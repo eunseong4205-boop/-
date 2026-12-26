@@ -89,7 +89,7 @@
     folk: 'merchant',
     x: 20, y: 20,
     run: async (c, done) => {
-      await c.say('enc_g_cart', '어이쿠, 바퀴 축이 부러진 바람에 짐을 몽땅 흘렸네! 해 지기 전에 읍내 가야 하는데 큰일일세.', { face: 'sad' });
+      await c.say('enc_g_cart', '어이쿠, 바퀴 축이 부러지는 바람에 짐이 길바닥에 쏟아졌군. 해 지기 전에 읍내 장터까지 가야 하는데 난감하네.', { face: 'sad' });
       const k = await c.choice('행상인 토비를 어떻게 도울까?', [
         { t: '수레를 번쩍 들어 바로 세운다', check: { stat: 'str', req: 4 }, sub: '성공: 골드 220 · 호감도 상승' },
         { t: '부러진 바퀴 축을 손수 고쳐 준다', check: { stat: 'dex', req: 4 }, sub: '성공: 연막탄 + 화염 연마유 획득' },
@@ -98,21 +98,21 @@
       if (k === 0) {
         if (c.statCheck('str', 4)) {
           done(); c.sfx('good'); S().gold = (S().gold || 0) + 220; c.bond('evelyn', 1);
-          await c.say('enc_g_cart', '세상에, 팔 힘이 장난이 아니구먼! 고맙네, 이건 답례야. 할머니께도 잘 말씀드리지.', { face: 'happy' });
+          await c.say('enc_g_cart', '어깨 힘이 보통이 아니구먼. 덕분에 짐을 건졌네. 약소하지만 사례야. 에벨린 할머니께도 안부 전하겠네.', { face: 'happy' });
           G.ui.toast('행상인 구조 성공! 골드 +220 · 에벨린 호감도 +1', 'gold');
         } else {
-          await c.say('enc_g_cart', '으아, 조심해! 혼자 들기엔 너무 무겁다니까. 힘을 좀 더 키워야겠어.', { face: 'shock' });
+          await c.say('enc_g_cart', '조심하게, 혼자 들기엔 무거울 걸세. 괜히 허리 상하지 말고 힘을 좀 더 기르게.', { face: 'shock' });
         }
       } else if (k === 1) {
         if (c.statCheck('dex', 4)) {
           done(); c.sfx('good'); c.give('tc_smoke', 1); c.give('tc_oil_fire', 1);
-          await c.say('enc_g_cart', '야무진 손끝이네! 삐걱거리던 데가 싹 잡혔어. 여기, 길에서 쓸 만한 물건 두 개 챙겨 주마.', { face: 'smile' });
+          await c.say('enc_g_cart', '손끝이 참 야무지군. 삐걱이던 축이 단번에 잡혔어. 여기, 길에서 쓸 만한 물건 두 가지 챙겨 주겠네.', { face: 'smile' });
           G.ui.toast('수레 수리 성공! 연막탄 · 화염 연마유 획득!', 'gold');
         } else {
-          await c.say('enc_g_cart', '어어, 거기 쐐기는 빼면 안 되는데… 솜씨 좀 더 익히고 만져 줘!', { face: 'sad' });
+          await c.say('enc_g_cart', '거기 쐐기는 건드리면 안 돼… 솜씨를 좀 더 익힌 뒤에 손대는 편이 낫겠네.', { face: 'sad' });
         }
       } else {
-        await c.say('enc_g_cart', '흥, 바쁘다 이거지. 혼자라도 어떻게든 굴려 보지 뭐.', { face: 'angry' });
+        await c.say('enc_g_cart', '그래, 다들 제 갈 길이 바쁘지. 혼자서라도 천천히 굴려 보겠네.', { face: 'angry' });
       }
     },
   });
@@ -123,23 +123,23 @@
     folk: 'thief',
     x: 34, y: 18,
     run: async (c, done) => {
-      await c.say('enc_g_bandit', '어이, 어린 친구. 이 길 지나가려면 통행세 좀 내놔야겠는데? 200골드면 얌전히 보내 주지.', { face: 'smirk' });
+      await c.say('enc_g_bandit', '잠깐, 이 고갯길을 그냥 지나가긴 어렵겠지. 200골드만 놓고 가면 피 볼 일은 없을 거다.', { face: 'smirk' });
       const k = await c.choice('약탈자가 길을 가로막았다.', [
         { t: '칼자루를 쥐며 기선으로 찍어 누른다', check: { stat: 'str', req: 5 }, sub: '성공: 무혈 퇴각 · 150골드 역징수' },
         { t: '거짓 경비대 순찰 정보를 흘린다', check: { stat: 'int', req: 4 }, sub: '성공: 속여 넘기고 전술 소모품 획득' },
-        { t: '말은 필요 없다 — 당장 뽑아 든다!', sub: '[r]즉각 전투 돌입![/] 승리 시 보상 + 연막탄' },
+        { t: '협상은 없다 — 검을 뽑아 든다', sub: '[r]즉각 전투 돌입![/] 승리 시 보상 + 연막탄' },
       ], { who: 'enc_g_bandit' });
       if (k === 0 && c.statCheck('str', 5)) {
         done(); c.sfx('good'); S().gold = (S().gold || 0) + 150;
-        await c.say('enc_g_bandit', '어, 어이… 눈빛이 살벌하네. 알았다고! 오히려 이쪽에서 150골드 놓고 갈게, 살려만 줘!', { face: 'shock' });
+        await c.say('enc_g_bandit', '…칼자루 잡는 손이 보통내기가 아니군. 오늘 운이 사나웠다 치지. 이건 길값 대신 두고 가마.', { face: 'shock' });
         G.ui.toast('기선 제압 성공! 골드 +150 획득', 'gold');
       } else if (k === 1 && c.statCheck('int', 4)) {
         done(); c.sfx('good'); c.give('tc_dash_tonic', 1);
-        await c.say('enc_g_bandit', '뭐? 기사단 순찰대가 코앞이라고? 젠장, 짐 떨어뜨렸잖아… 튀어!', { face: 'shock' });
+        await c.say('enc_g_bandit', '뭐, 기사단 순찰대가 벌써 능선 너머라고? …빌어먹을, 판이 꼬였군. 먼저 뜬다.', { face: 'shock' });
         G.ui.toast('계책 성공! 약탈자가 떨어뜨린 질주 비약 획득', 'gold');
       } else {
         done(); c.sfx('growl');
-        await c.say('enc_g_bandit', '호오, 덤비겠다? 좋아, 매운맛을 보여 주지!', { face: 'angry' });
+        await c.say('enc_g_bandit', '…검 뽑는 눈빛을 보니 말로 끝낼 판이 아니군. 좋아, 제 발로 돌아갈 수 있을지 보자.', { face: 'angry' });
         spawnAmbush(c, 'bandit', 2, 0, 0, () => {
           S().gold = (S().gold || 0) + 260;
           G.st.give(S(), 'tc_smoke', 1);
@@ -155,7 +155,7 @@
     folk: 'miner',
     x: 24, y: 40,
     run: async (c, done) => {
-      await c.say('enc_r_anvil', '헉, 헉… 볼칸 스승님이 주무시는 틈에 특제 합금을 두드려 보려는데 혼자선 손이 모자라! 잠깐만 잡아 줄래?', { face: 'happy' });
+      await c.say('enc_r_anvil', '볼칸 스승님 주무시는 틈에 합금을 한 번 더 쳐 보려는데, 혼자선 집게와 망치를 겸하기 버겁네. 잠깐 거들어 줄 수 있겠나?', { face: 'happy' });
       const k = await c.choice('벌겋게 달궈진 모루 앞에서.', [
         { t: '열기를 맨몸으로 버티며 집게를 붙든다', check: { stat: 'vit', req: 6 }, sub: '성공: 화염 연마유 2개 · 볼칸 호감도' },
         { t: '망치 박자에 맞춰 숨도 안 쉬고 내려친다', check: { stat: 'sta', req: 6 }, sub: '성공: 골드 380 · 전장의 뿔피리' },
@@ -163,16 +163,16 @@
       ], { who: 'enc_r_anvil' });
       if (k === 0 && c.statCheck('vit', 6)) {
         done(); c.sfx('good'); c.give('tc_oil_fire', 2); c.bond('volkan', 1);
-        await c.say('enc_r_anvil', '우와, 이 뜨거운 걸 눈 깜짝 안 하고 버티네! 자, 갓 짜낸 화염 연마유 두 병 챙겨!', { face: 'happy' });
+        await c.say('enc_r_anvil', '화로 열기를 눈 하나 깜짝 않고 버티다니, 대장장이 체질이군. 갓 짜낸 화염 연마유 두 병 챙겨 가.', { face: 'happy' });
         G.ui.toast('모루 시험 통과! 화염 연마유 ×2 · 볼칸 호감도 +1', 'gold');
       } else if (k === 1 && c.statCheck('sta', 6)) {
         done(); c.sfx('good'); S().gold = (S().gold || 0) + 380; c.give('tc_warhorn', 1);
-        await c.say('enc_r_anvil', '박자 기가 막힌다! 스승님보다 깔끔한데? 이거 네 몫이야!', { face: 'happy' });
+        await c.say('enc_r_anvil', '쇠 울림이 맑게 갈라졌어. 스승님께도 들려드리고 싶은 박자군. 이건 품삯이다.', { face: 'happy' });
         G.ui.toast('호흡 완벽! 골드 +380 · 전장의 뿔피리 획득', 'gold');
       } else if (k === 2) {
-        await c.say('enc_r_anvil', '아쉽네. 뭐, 데이면 큰일이니까 이해해.', { face: 'normal' });
+        await c.say('enc_r_anvil', '괜찮아, 함부로 손대다 데일 수도 있는 물건이니.', { face: 'normal' });
       } else {
-        await c.say('enc_r_anvil', '앗 뜨거! 아직 몸이 덜 달았나 보네. 단련하고 다시 와!', { face: 'shock' });
+        await c.say('enc_r_anvil', '아차, 손목이 먼저 꺾였군. 숨을 더 길게 고르고 다시 와 봐.', { face: 'shock' });
       }
     },
   });
@@ -183,23 +183,23 @@
     folk: 'sailor',
     x: 68, y: 42,
     run: async (c, done) => {
-      await c.say('enc_b_smuggler', '쉬잇, 파도 소리에 묻히게 말해. 세관 눈 피해 건져 올린 물건이 있는데… 싸게 넘겨줄까?', { face: 'smirk' });
+      await c.say('enc_b_smuggler', '파도 소리에 묻히게 낮춰 말해. 세관 눈을 피해 건져 올린 물건이 있는데… 시세보다 싸게 넘겨주지.', { face: 'smirk' });
       const k = await c.choice('밀수꾼 벤의 속삭임.', [
         { t: '내역 속임수를 꿰뚫어 보고 진짜를 요구한다', check: { stat: 'dex', req: 8 }, sub: '성공: 진실의 두루마리 · 420골드' },
         { t: '눈 감고 거래에 응한다', sub: '밤 성향 +1 · 서리 연마유 획득' },
-        { t: '정의의 이름으로 단죄한다!', sub: '[r]즉각 전투 돌입![/] 질서 성향 +1' },
+        { t: '밀수품은 항구 질서를 해친다. 여기서 넘겨라.', sub: '[r]즉각 전투 돌입![/] 질서 성향 +1' },
       ], { who: 'enc_b_smuggler' });
       if (k === 0 && c.statCheck('dex', 8)) {
         done(); c.sfx('good'); c.give('tc_scroll_reveal', 1); S().gold = (S().gold || 0) + 420;
-        await c.say('enc_b_smuggler', '젠장, 밑장까지 들킬 줄이야. 알았어, 진짜 물건 주고 입막음 값도 얹을게.', { face: 'shock' });
+        await c.say('enc_b_smuggler', '…눈썰미가 매섭군. 밑바닥 물건까지 짚어 낼 줄이야. 알았다, 진품과 입막음 값이다.', { face: 'shock' });
         G.ui.toast('간파 성공! 진실의 두루마리 · 골드 +420', 'gold');
       } else if (k === 1) {
         done(); S().route.night = (S().route.night || 0) + 1; c.give('tc_oil_ice', 1);
-        await c.say('enc_b_smuggler', '역시 말귀가 빠르군. 서리 연마유다, 바다에서 건진 진품이지.', { face: 'smile' });
+        await c.say('enc_b_smuggler', '말귀가 빠르군. 항구 밑바닥에서 건져 올린 서리 연마유다.', { face: 'smile' });
         G.ui.toast('어둠의 거래 완료 — 밤 성향 +1 · 서리 연마유 획득', '');
       } else {
         done(); S().route.order = (S().route.order || 0) + 1; c.sfx('growl');
-        await c.say('enc_b_smuggler', '배신자 녀석! 애들아, 바다로 밀어 넣어라!', { face: 'angry' });
+        await c.say('enc_b_smuggler', '밀고자였나. 바다로 떠내려 보내기 전에 짐부터 치워야겠군.', { face: 'angry' });
         spawnAmbush(c, 'crab', 2, 68, 42, () => {
           S().gold = (S().gold || 0) + 450;
           G.ui && G.ui.toast('밀수꾼 일당 제압! 질서 성향 +1 · 골드 +450', 'gold');
@@ -222,7 +222,7 @@
       ], { who: 'enc_y_oracle' });
       if (k === 0 && c.statCheck('int', 8)) {
         done(); c.sfx('good'); c.give('tc_oil_bolt', 1); S().gold = (S().gold || 0) + 500;
-        await c.say('enc_y_oracle', '어머나… 자석 가루 트릭을 단번에 알아차리다니! 대단한 눈을 가졌어. 이 뇌전 연마유는 연구비로 받으렴.', { face: 'shock' });
+        await c.say('enc_y_oracle', '…사철 가루의 눈속임을 단번에 짚어 내다니. 오래간만에 재밌는 손님이군. 연구비 삼아 이 뇌전 연마유를 받아 두어라.', { face: 'shock' });
         G.ui.toast('트릭 간파! 뇌전 연마유 · 골드 +500', 'gold');
       } else if (k === 1) {
         if ((S().gold || 0) < 100) { await c.say('enc_y_oracle', '복채 100골드가 모자라는군. 빈손으론 모래도 입을 닫아.', { face: 'normal' }); return; }
@@ -249,15 +249,15 @@
       ], { who: 'enc_p_archivist' });
       if (k === 0 && c.statCheck('int', 10)) {
         done(); c.sfx('levelup'); c.give('skill_shard', 1);
-        await c.say('enc_p_archivist', '세상에… 교수님들도 석 달 동안 쩔쩔맨 해독식인데! 이건 그 안에서 나온 「스킬 각성석」이야. 꼭 받아 줘!', { face: 'happy' });
+        await c.say('enc_p_archivist', '…교수진도 석 달을 매달린 배열인데, 그 자리에서 풀어내다니. 안에 잠들어 있던 「스킬 각성석」이다. 이제야 좀 쉴 수 있겠군.', { face: 'happy' });
         G.ui.toast('룬 해독 성공! 스킬 각성석 +1 획득!', 'gold');
       } else if (k === 1 && c.statCheck('dex', 10)) {
         done(); c.sfx('good'); c.give('tc_scroll_reveal', 1); S().gold = (S().gold || 0) + 600;
-        await c.say('enc_p_archivist', '소리 한 번 안 내고 풀었네! 무서운 손기술이야…', { face: 'shock' });
+        await c.say('enc_p_archivist', '기척도 없이 빗장을 풀었네. 도서관 금서고 열쇠도 맡기기 불안한 솜씨군.', { face: 'shock' });
         G.ui.toast('봉인 해제 성공! 진실의 두루마리 · 골드 +600', 'gold');
       } else {
         done(); c.sfx('growl');
-        await c.say('enc_p_archivist', '으악, 경고음이 울렸잖아! 봉인 경비체가 깨어났어!', { face: 'shock' });
+        await c.say('enc_p_archivist', '…결국 경고진이 터졌군. 봉인 경비체가 깨어났으니 수습은 네 몫이다.', { face: 'shock' });
         spawnAmbush(c, 'golem', 1, 24, 74, () => {
           G.st.give(S(), 'skill_shard', 1);
           G.ui && G.ui.toast('경비체 격파! 스킬 각성석 +1 획득!', 'gold');
@@ -280,11 +280,11 @@
       ], { who: 'enc_rb_acrobat' });
       if (k === 0 && c.statCheck('sta', 10)) {
         done(); c.sfx('good'); c.give('tc_dash_tonic', 1); S().gold = (S().gold || 0) + 650;
-        await c.say('enc_rb_acrobat', '오오, 바람을 타는 듯한 발놀림! 우리 단원들도 넋을 잃었네!', { face: 'happy' });
+        await c.say('enc_rb_acrobat', '흔들리는 줄 위를 평지처럼 밟아 넘기다니. 구경하던 단원들까지 숨을 죽였소.', { face: 'happy' });
         G.ui.toast('외줄 질주 대성공! 질주 비약 · 골드 +650', 'gold');
       } else if (k === 1 && c.statCheck('dex', 10)) {
         done(); c.sfx('good'); c.give('tc_warhorn', 1); S().gold = (S().gold || 0) + 800;
-        await c.say('enc_rb_acrobat', '천재 궁수가 나타났다! 이건 오늘 흥행 상금이야!', { face: 'happy' });
+        await c.say('enc_rb_acrobat', '바람결을 그대로 꿰뚫는 시위로군! 우리 단원들 숨소리마저 멎었소. 자, 약속한 흥행 상금이오.', { face: 'happy' });
         G.ui.toast('공중 묘기 성공! 전장의 뿔피리 · 골드 +800', 'gold');
       } else if (k === 2) {
         await c.say('enc_rb_acrobat', '하하, 구경하는 것도 축제지!', { face: 'smile' });
@@ -308,7 +308,7 @@
       ], { who: 'enc_w_scout' });
       if (k === 0 && c.statCheck('vit', 12)) {
         done(); S().route.order = (S().route.order || 0) + 1; c.give('potion_max', 1); S().gold = (S().gold || 0) + 700; c.bond('cassian', 1);
-        await c.say('enc_w_scout', '이런 괴물 같은 체력이 다 있나… 덕분에 살았어! 이건 내 비상용 황금 영약이야.', { face: 'happy' });
+        await c.say('enc_w_scout', '…이 칼바람을 뚫고 나를 업어 오다니, 지칠 줄 모르는 심장이군. 빚을 크게 졌소. 내 비상용 황금 영약을 받아 주시오.', { face: 'happy' });
         G.ui.toast('정찰병 구조 성공! 황금 영약 · 골드 +700 · 카시안 호감도 +1', 'gold');
       } else if (k === 1) {
         done(); S().route.order = (S().route.order || 0) + 1; c.bond('cassian', 1);
@@ -336,11 +336,11 @@
       ], { who: 'enc_gr_mech' });
       if (k === 0 && c.statCheck('int', 12)) {
         done(); c.sfx('levelup'); c.give('skill_shard', 1);
-        await c.say('enc_gr_mech', '삐빅— 하고 얌전해졌어! 머리 진짜 좋다! 여기, 동력 코어에서 나온 각성석이야.', { face: 'happy' });
+        await c.say('enc_gr_mech', '동력음이 한결 가라앉았군. 엉킨 회로를 한 번에 읽어 내다니… 이건 예비 코어에서 꺼낸 각성석이야. 가져가.', { face: 'happy' });
         G.ui.toast('회로 차단 성공! 스킬 각성석 +1 획득!', 'gold');
       } else if (k === 1 && c.statCheck('str', 12)) {
         done(); c.sfx('good'); c.give('tc_caltrops', 2); S().gold = (S().gold || 0) + 900;
-        await c.say('enc_gr_mech', '우와, 쇠 빗장을 맨손으로 구부렸어?! 고철값 아꼈네, 챙겨!', { face: 'shock' });
+        await c.say('enc_gr_mech', '강철 빗장을 힘으로 꺾어 멈추다니… 내 공방 십 년 역사에 처음 보는 완력이군. 수리비 굳었으니 챙겨 가시오.', { face: 'shock' });
         G.ui.toast('강제 정지 성공! 가시 덫 키트 ×2 · 골드 +900', 'gold');
       } else {
         done(); c.sfx('growl');
@@ -366,7 +366,7 @@
       ], { who: 'enc_bk_broker' });
       if (k === 0 && c.statCheck('dex', 14)) {
         done(); c.sfx('good'); c.give('skill_shard', 1); c.bond('midnight', 1);
-        await c.say('enc_bk_broker', '호오… 내 주머니를 털다니. 제법이군. 흥, 이건 네 전리품이다.', { face: 'smile' });
+        await c.say('enc_bk_broker', '내 소매에서 기척 없이 밀서를 꺼내 가다니. 오늘 밤 거리에 이름을 하나 더 새겨 둬야겠군. 전리품으로 챙겨 가라.', { face: 'smile' });
         G.ui.toast('대담한 소매치기 성공! 스킬 각성석 +1 · 미드나잇 호감도 +1', 'gold');
       } else if (k === 1) {
         if ((S().gold || 0) < 500) { await c.say('enc_bk_broker', '돈도 없이 밤거리에 나오다니. 500골드는 가져와라.', { face: 'normal' }); return; }
@@ -398,15 +398,15 @@
       ], { who: 'enc_cf_valve' });
       if (k === 0 && c.statCheck('sta', 14)) {
         done(); c.sfx('levelup'); c.give('ac_dash_gale', 1); S().gold = (S().gold || 0) + 1000;
-        await c.say('enc_cf_valve', '잔상만 남기고 잠갔어! 방금 실험 성공! 감사의 뜻으로 이 발목 고리 받아!', { face: 'happy' });
+        await c.say('enc_cf_valve', '보이지도 않을 속도로 세 밸브를 다 틀어막았군. 덕분에 공방 지붕은 건졌어. 감사의 뜻으로 이 발목 고리를 주지.', { face: 'happy' });
         G.ui.toast('완벽 차단! [질풍의 발목 고리] · 골드 +1000!', 'gold');
       } else if (k === 1 && c.statCheck('int', 14)) {
         done(); c.sfx('levelup'); c.give('skill_shard', 1); c.give('potion_max', 1);
-        await c.say('enc_cf_valve', '세상에, 역류 경로를 한 번에 짚었어! 완벽해, 자 이건 내 비장의 연구물!', { face: 'happy' });
+        await c.say('enc_cf_valve', '역류 경로를 한눈에 짚어 내다니, 볼트 영감 못지않은 셈이군. 이건 내 비장의 연구물이다.', { face: 'happy' });
         G.ui.toast('역산 대성공! 스킬 각성석 +1 · 황금 영약!', 'gold');
       } else {
         done(); c.sfx('explode'); W().shake(4, 0.3);
-        await c.say('enc_cf_valve', '콰앙! 에구, 머리만 뽀글뽀글해졌네… 그래도 살아 있으니 됐어!', { face: 'sad' });
+        await c.say('enc_cf_valve', '…머리카락이 반쯤 그을렸군. 그래도 팔다리는 성하니 실패 기록에 한 줄 보태면 그만이지.', { face: 'sad' });
       }
     },
   });
@@ -425,11 +425,11 @@
       ], { who: 'enc_g_duelist' });
       if (k === 0 && c.statCheck('dex', 6)) {
         done(); c.sfx('good'); S().gold = (S().gold || 0) + 300; c.give('tc_oil_bolt', 1);
-        await c.say('enc_g_duelist', '…흐음. 내 숨의 빈틈을 단번에 봤군. 좋다, 쓸 만한 자다.', { face: 'smile' });
+        await c.say('enc_g_duelist', '…내 호흡의 갈라진 틈을 단번에 읽어 냈군. 무디지 않은 눈이다. 오늘 겨루기는 거두지.', { face: 'smile' });
         G.ui.toast('검객의 인정! 골드 +300 · 뇌전 연마유 획득', 'gold');
       } else if (k === 1 && c.statCheck('str', 6)) {
         done(); c.sfx('good'); c.give('tc_warhorn', 1);
-        await c.say('enc_g_duelist', '칼끝이 묵직하네! 이 뿔피리는 전장에서 든든한 벗이 될 거다.', { face: 'smile' });
+        await c.say('enc_g_duelist', '받치는 힘이 단단하군. 전장에서 등을 맡겨도 손해 볼 검이 아니야. 이 뿔피리를 받아 두어라.', { face: 'smile' });
         G.ui.toast('투기 승부 승리! 전장의 뿔피리 획득', 'gold');
       } else {
         done(); c.sfx('growl');

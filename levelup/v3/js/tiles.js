@@ -64,10 +64,29 @@
   const RGB = {};
   const rgb = (hex) => RGB[hex] || (RGB[hex] = U.rgb(hex));
   const n2 = U.noise2;
+  // 4×4 베이어 디더링 표 (초고속 배열 조회 — 눈 피로/반짝임 완화를 위해 편차를 1/5 수준으로 완화)
+  const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const dither = (x, y) => 0.5 + (B4[((y & 3) << 2) | (x & 3)] * 0.0625 - 0.46875) * 0.18;
   function mixc(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
   function mul(a, f) { return [a[0] * f, a[1] * f, a[2] * f]; }
-  // 세 색 사이를 v(0~1)로 고른다 (단계가 보이게)
-  function band(arr, v) { return v < 0.33 ? rgb(arr[0]) : v < 0.72 ? rgb(arr[1]) : rgb(arr[2]); }
+  // 차가운 그림자 (완화된 청보라 틴트, 강도 0.87~0.94) / 따뜻한 햇살 하이라이트 (강도 0.04~0.09)
+  function coolSh(a, f) {
+    const sf = f < 1 ? Math.max(0.87, Math.min(0.95, 0.87 + (f - 0.55) * 0.18)) : f;
+    return [a[0] * sf * 0.96, a[1] * sf * 0.98, Math.min(255, a[2] * sf * 1.04 + 2)];
+  }
+  function warmHi(a, t) {
+    const st = Math.min(0.09, Math.max(0, t * 0.34));
+    return [a[0] + (250 - a[0]) * st, a[1] + (242 - a[1]) * st, a[2] + (220 - a[2]) * st];
+  }
+  // 4단계 다중 음영: 극단색을 중간색 쪽으로 20~24% 부드럽게 블렌딩해 시선 피로 완화
+  function band(arr, v, x, y) {
+    if (x !== undefined) v += (dither(x, y) - 0.5) * 0.08;
+    const mid = rgb(arr[1]);
+    if (v < 0.18) return coolSh(mixc(rgb(arr[0]), mid, 0.24), 0.89);
+    if (v < 0.36) return mixc(rgb(arr[0]), mid, 0.22);
+    if (v < 0.72) return mid;
+    return mixc(rgb(arr[2]), mid, 0.20);
+  }
   /** 흔들린 격자 점들로 만든 조각 무늬: 가장 가까운 두 점까지의 거리와 조각 번호 */
   let VD1 = 0, VD2 = 0, VID = 0, VCX = 0, VCY = 0;
   function vor(x, y, s, seed) {
@@ -81,13 +100,17 @@
     }
     VD1 = Math.sqrt(d1); VD2 = Math.sqrt(d2); VID = id; VCX = cx; VCY = cy;
   }
-  /** 둥근 돌: 조각 무늬 + 줄눈 + 왼쪽 위 빛 */
+  /** 둥근 돌: 조각 무늬 + 완화된 줄눈 + 부드러운 왼쪽 위 빛 */
   function stones(x, y, s, seed, cols, mortar, gap) {
     vor(x, y, s, seed);
-    if (VD2 - VD1 < (gap || 1.1)) return mortar;
-    let c = VID < 0.33 ? cols[0] : VID < 0.7 ? cols[1] : cols[2];
+    const edge = VD2 - VD1;
+    const mid = cols[1];
+    if (edge < (gap || 1.1)) return mixc(mortar, mid, 0.36);
+    let c = VID < 0.33 ? mixc(cols[0], mid, 0.36) : VID < 0.7 ? mid : mixc(cols[2], mid, 0.36);
     const dx = x - VCX, dy = y - VCY;
-    if (dx + dy < -s * 0.35) c = mixc(c, [255, 255, 255], 0.16); else if (dx + dy > s * 0.35) c = mul(c, 0.86);
+    if (dx + dy < -s * 0.32) c = warmHi(c, 0.22);
+    else if (dx + dy > s * 0.32 || edge < (gap || 1.1) + 0.55) c = coolSh(c, 0.88);
+    if (n2(x, y, seed + 5) > 0.985) c = coolSh(c, 0.92);
     return c;
   }
 
@@ -97,108 +120,208 @@
     switch (t) {
       case T.GRASS: case T.DARK: {
         const g = t === T.DARK ? PAL.black.g : P.g;
-        const f = U.fbm(x / 26, y / 26, 11, 3);
-        let c = band(g, f * 0.9 + 0.1);
-        // 풀잎 다발: 네 칸마다 한 자리에 위로 솟은 잎 두세 개
+        const gMid = rgb(g[1]), gLo = mixc(rgb(g[0]), gMid, 0.34), gHi = mixc(rgb(g[2]), gMid, 0.32);
+        const f = U.fbm(x / 28, y / 28, 11, 3);
+        let c = band(g, f * 0.92 + 0.08, x, y);
+        // 잔디 결: 큰 덩어리 하이라이트와 부드러운 그늘 패치
+        const sub = n2(x >> 2, y >> 2, 17);
+        if (sub > 0.90 && f > 0.56) c = warmHi(c, 0.18);
+        else if (sub < 0.09) c = coolSh(c, 0.90);
+        // 풀잎 다발 · 클로버 · 드문 들꽃 (눈 피로 완화를 위해 빈도·대비 대폭 정돈)
         const cx = x >> 2, cy = y >> 2, r = n2(cx, cy, 7);
-        if (r > 0.78) {
-          const ox = (n2(cx, cy, 8) * 3) | 0, lx2 = (x & 3), ly2 = (y & 3);
-          if ((lx2 === ox && ly2 >= 1) || (lx2 === ox + 1 && ly2 >= 2)) c = ly2 === 1 || (lx2 === ox + 1 && ly2 === 2) ? rgb(g[2]) : mixc(c, rgb(g[2]), 0.45);
-        } else if (r < 0.1 && (x & 3) === 1 && (y & 3) === 3) c = rgb(g[0]);
+        const lx2 = x & 3, ly2 = y & 3;
+        if (r > 0.87) {
+          const ox = (n2(cx, cy, 8) * 2) | 0;
+          if (lx2 === ox && ly2 === 3) c = mixc(c, gLo, 0.55); // 잎 발치 은은한 그늘
+          else if ((lx2 === ox && ly2 >= 1) || (lx2 === ox + 1 && ly2 >= 2)) c = ly2 === 1 ? gHi : mixc(c, gHi, 0.45);
+        } else if (r > 0.82 && r <= 0.87 && (lx2 === 1 || lx2 === 2) && (ly2 === 1 || ly2 === 2)) {
+          // 클로버 잎
+          c = (lx2 === 1 && ly2 === 1) ? gHi : (lx2 === 2 && ly2 === 2) ? gLo : gMid;
+        } else if (r < 0.011 && t === T.GRASS && lx2 === 1 && ly2 === 1) {
+          // 드문 들꽃 봉오리 (순백 방지)
+          c = r < 0.006 ? mixc(rgb(g[3]), gMid, 0.25) : mixc(gMid, [242, 234, 218], 0.55);
+        } else if (r < 0.035 && lx2 === 1 && ly2 === 3) {
+          c = mixc(c, gLo, 0.5);
+        } else if (r > 0.44 && r < 0.452 && lx2 === 2 && ly2 === 2) {
+          // 작은 조약돌
+          c = mixc(gMid, rgb(P.s[0]), 0.32);
+        }
         return c;
       }
       case T.DIRT: case T.FARM: {
-        const f = U.fbm(x / 18, y / 18, 23, 2);
-        let c = band(P.d, 0.25 + f * 0.6);
-        if (t === T.FARM) { const row = (y + 2) % 6; c = row < 2 ? rgb(P.d[0]) : row === 5 ? rgb(P.d[2]) : c; }
+        const dMid = rgb(P.d[1]);
+        const f = U.fbm(x / 20, y / 20, 23, 2);
+        let c = band(P.d, 0.22 + f * 0.66, x, y);
+        if (t === T.FARM) {
+          // 고랑: 대비를 부드럽게 완화
+          const row = (y + 2) % 6;
+          if (row === 0) c = mixc(rgb(P.d[0]), dMid, 0.32);
+          else if (row === 1) c = mixc(rgb(P.d[0]), dMid, 0.45);
+          else if (row === 4) c = mixc(rgb(P.d[2]), dMid, 0.35);
+          else if (row === 5) c = mixc(rgb(P.d[2]), dMid, 0.22);
+          if ((row === 3 || row === 4) && ((x + (tx & 1) * 3) % 7 === 2) && n2(x >> 2, y >> 2, 27) > 0.62) {
+            c = mixc(rgb(P.g[1]), rgb(P.g[2]), row === 3 ? 0.4 : 0.0); // 어린 새싹
+          }
+        }
         const r = n2(x, y, 3);
-        if (r > 0.975) c = rgb(P.d[2]); else if (r > 0.96) c = rgb(P.d[0]);
+        if (r > 0.986) c = mixc(rgb(P.d[2]), dMid, 0.35);
+        else if (r > 0.972) c = mixc(rgb(P.d[0]), dMid, 0.38);
+        else if (r < 0.006 && t === T.DIRT) c = mixc(dMid, rgb(P.s[0]), 0.38); // 잔 자갈
         return c;
       }
       case T.ROAD: {
-        const sx = (x + ((y >> 3) & 1) * 6) % 12, sy = y % 8;
-        if (sx === 0 || sy === 0) return rgb(P.d[0]);
-        const f = n2(x >> 2, y >> 2, 5);
-        return mixc(rgb(P.s[0]), rgb(P.s[1]), f * 0.8);
+        const row = y >> 3, off = (row & 1) * 6, rx = (x + off) % 12, ry = y & 7;
+        const bx = ((x + off) / 12) | 0;
+        const corner = (rx === 1 || rx === 11) && (ry === 1 || ry === 7);
+        const sMid = mixc(rgb(P.s[0]), rgb(P.d[2]), 0.36);
+        if (rx === 0 || ry === 0 || corner) {
+          // 줄눈: 바닥색과 부드럽게 어우러지는 차분한 톤으로 완화
+          const seamR = n2(x, y, 19);
+          if (seamR > 0.97 && (rx === 0 || ry === 0)) return mixc(sMid, rgb(P.g[0]), 0.35);
+          return mixc(sMid, rgb(P.d[0]), 0.38);
+        }
+        const k = n2(bx, row, 5);
+        let c = mixc(mixc(sMid, rgb(P.d[1]), 0.16), mixc(rgb(P.s[0]), sMid, 0.45), k);
+        if (k > 0.80) c = mixc(c, rgb(P.s[1]), 0.24);
+        // 부드러운 베벨
+        if (ry === 1 || rx === 1) c = warmHi(c, 0.16);
+        else if (ry === 7 || rx === 11) c = coolSh(c, 0.90);
+        else if (k < 0.09 && ((rx + ry) === 9 || (rx === 5 && ry === 4))) c = mixc(c, rgb(P.d[0]), 0.20); // 미세 균열 완화
+        else if (n2(x, y, 6) > 0.985) c = coolSh(c, 0.92);
+        return c;
       }
       case T.SAND: {
-        const f = U.fbm(x / 30, y / 30, 31, 2);
-        const rip = Math.sin(x * 0.35 + y * 0.8 + f * 9);
-        let c = rip > 0.82 ? rgb(P.s[2]) : rip < -0.9 ? rgb(P.s[0]) : rgb(P.s[1]);
-        if (n2(x, y, 9) > 0.985) c = rgb(P.s[0]);
+        const f = U.fbm(x / 32, y / 32, 31, 2);
+        const rip = Math.sin(x * 0.30 + y * 0.72 + f * 7) + (dither(x, y) - 0.5) * 0.08;
+        const sMid = rgb(P.s[1]);
+        let c;
+        if (rip > 0.86) c = mixc(rgb(P.s[2]), sMid, 0.24);
+        else if (rip > 0.45) c = mixc(rgb(P.s[2]), sMid, 0.42);
+        else if (rip < -0.78) c = mixc(rgb(P.s[0]), sMid, 0.26);
+        else if (rip < -0.3) c = mixc(rgb(P.s[0]), sMid, 0.46);
+        else c = sMid;
+        const r = n2(x, y, 9);
+        if (r > 0.994) c = mixc(rgb(P.s[0]), sMid, 0.35);
+        else if (r > 0.991 && rip > 0.5) c = mixc(rgb(P.s[2]), [248, 242, 224], 0.45); // 부드러운 반짝임
+        else if (r < 0.004) c = mixc(sMid, [232, 212, 204], 0.4); // 작은 조개 조각
         return c;
       }
       case T.SNOW: {
-        const f = U.fbm(x / 22, y / 22, 41, 3);
-        let c = band(P.snow, 0.35 + f * 0.7);
-        if (n2(x, y, 13) > 0.992) c = [255, 255, 255];
+        const f = U.fbm(x / 24, y / 24, 41, 3);
+        const fv = 0.3 + f * 0.76 + (dither(x, y) - 0.5) * 0.06;
+        const snMid = mixc(rgb(P.snow[1]), rgb(P.snow[0]), 0.22);
+        let c;
+        if (fv < 0.46) c = mixc(rgb(P.snow[0]), snMid, 0.35);
+        else if (fv < 0.64) c = mixc(rgb(P.snow[0]), snMid, 0.55);
+        else if (fv < 0.84) c = snMid;
+        else c = mixc(rgb(P.snow[2]), snMid, 0.38);
+        // 은은한 눈 바람결 (순백 눈부심 완화)
+        if (Math.sin(x * 0.25 + y * 0.60 + f * 5) > 0.94 && fv > 0.60) c = mixc(snMid, [242, 246, 252], 0.55);
+        if (n2(x, y, 13) > 0.995) c = [240, 244, 250];
         return c;
       }
       case T.ASH: {
         const a = P.ash || PAL.gray.ash;
-        const f = U.fbm(x / 20, y / 20, 51, 3);
-        let c = band(a, f);
-        if (Math.abs(U.fbm(x / 9, y / 9, 53, 2) - 0.5) < 0.02) c = rgb(a[0]);   // 갈라진 금
+        const f = U.fbm(x / 22, y / 22, 51, 3);
+        let c = band(a, f, x, y);
+        const cr = Math.abs(U.fbm(x / 10, y / 10, 53, 2) - 0.5);
+        if (cr < 0.015) c = mixc(c, rgb(a[0]), 0.48);
+        else if (cr < 0.028) c = mixc(c, rgb(a[2]), 0.2);
+        if (n2(x, y, 55) > 0.994) c = [196, 120, 80]; // 식어가는 불씨 점
         return c;
       }
       case T.SWAMP: {
-        const f = U.fbm(x / 14, y / 14, 61, 3);
-        return f > 0.58 ? [74, 84, 50] : f > 0.45 ? [60, 70, 44] : [48, 58, 40];
+        const f = U.fbm(x / 16, y / 16, 61, 3) + (dither(x, y) - 0.5) * 0.03;
+        if (f > 0.6) return warmHi([72, 86, 54], 0.12);
+        if (f > 0.45) return [60, 72, 48];
+        return coolSh([50, 60, 46], 0.92);
       }
       case T.STONE: case T.TILE: {
-        // 엇갈린 돌 포석
+        // 엇갈린 돌 포석 (줄눈·베벨 대비 완화, 깔끔한 가독성 + 눈부심 방지)
         const row = Math.floor(y / 6), off = (row & 1) * 5;
         const sx = (x + off) % 10, sy = y % 6;
-        const k = n2(Math.floor((x + off) / 10), row, 71);
-        const tone = t === T.TILE ? [rgb('#8a8a96'), rgb('#a4a4b0'), rgb('#bcbcc8')] : [rgb(P.s[0]), rgb(P.s[1]), rgb(P.s[2])];
-        if (sx === 0 || sy === 0) return mul(tone[0], 0.7);
-        let c = k < 0.3 ? tone[0] : k < 0.75 ? tone[1] : tone[2];
-        if (sy === 1 || sx === 1) c = mixc(c, [255, 255, 255], 0.12);
-        if (sy === 5 || sx === 9) c = mul(c, 0.85);
+        const bx = Math.floor((x + off) / 10);
+        const k = n2(bx, row, 71);
+        const tone = t === T.TILE ? [rgb('#8a8c9a'), rgb('#9fa1b0'), rgb('#b4b6c4')] : [mixc(rgb(P.s[0]), rgb(P.d[2]), 0.32), mixc(rgb(P.s[0]), rgb(P.s[1]), 0.32), mixc(rgb(P.s[1]), rgb(P.s[2]), 0.25)];
+        const mid = tone[1];
+        if (sx === 0 || sy === 0) return mixc(tone[0], mid, 0.18);
+        let c = k < 0.28 ? mixc(tone[0], mid, 0.45) : k < 0.72 ? mid : mixc(tone[2], mid, 0.45);
+        if (sy === 1 || sx === 1) c = warmHi(c, 0.16);
+        else if (sy === 5 || sx === 9) c = coolSh(c, 0.90);
+        else if (k < 0.08 && ((sx === 4 && sy === 2) || (sx === 5 && sy === 3) || (sx === 6 && sy === 3))) c = mixc(c, tone[0], 0.42);
+        else if (n2(x, y, 73) > 0.985) c = coolSh(c, 0.92);
         return c;
       }
       case T.WOOD: {
-        const plank = Math.floor(y / 4), seam = (x + plank * 7) % 16;
-        let c = plank & 1 ? rgb('#9a6a3e') : rgb('#a8784a');
-        if (y % 4 === 0) c = rgb('#6a4424');
-        else if (seam === 0) c = rgb('#7a5030');
-        else if (n2(x >> 1, plank, 81) > 0.8) c = mul(c, 0.92);
+        const plank = Math.floor(y / 4), py = y & 3, seam = (x + plank * 7) % 16;
+        const pk = n2((x + plank * 7) >> 4, plank, 83);
+        const wMid = [158, 114, 72];
+        let c = pk > 0.66 ? [168, 122, 78] : pk > 0.33 ? wMid : [148, 106, 66];
+        if (py === 0) return mixc(wMid, [104, 68, 42], 0.56);
+        if (seam === 0) return mixc(wMid, [112, 74, 46], 0.46);
+        // 은은한 나뭇결 파동 · 옹이 · 못
+        const grain = Math.sin((x + pk * 19) * 0.40 + py * 1.1);
+        if (py === 1) c = warmHi(c, 0.16);
+        else if (py === 3) c = coolSh(c, 0.90);
+        if (grain > 0.86) c = coolSh(c, 0.92);
+        if ((seam === 1 || seam === 15) && py === 2 && pk > 0.5) c = mixc(c, [96, 94, 104], 0.45); // 부드러운 쇠못
+        if (pk < 0.10 && seam === 8 && py === 2) c = mixc(c, [104, 68, 44], 0.45); // 옹이
         return c;
       }
       case T.CARPET: case T.RUG: {
-        const col = t === T.RUG ? ['#6a2a3a', '#8a3a4a', '#c8a050'] : ['#7a2a2a', '#9a3a34', '#d8b060'];
+        // 양탄자: 눈부신 1px 체크 직조 제거, 차분한 금실 테두리 · 마름모 무늬
+        const col = t === T.RUG ? ['#6e2b3d', '#8c3c4c', '#cea95e'] : ['#762c2e', '#943c38', '#d2ae64'];
         const bx = Math.min(lx, 15 - lx), by = Math.min(ly, 15 - ly);
-        if ((bx === 1 || by === 1) && t === T.RUG) return rgb(col[2]);
-        return (lx + ly) % 4 === 0 ? rgb(col[0]) : rgb(col[1]);
+        if (t === T.RUG) {
+          if (bx === 0 || by === 0) return mixc(rgb(col[0]), rgb(col[1]), 0.28);
+          if (bx === 1 || by === 1) return warmHi(rgb(col[2]), (lx === 1 || ly === 1) ? 0.18 : 0);
+          if (bx === 2 && by === 2) return warmHi(rgb(col[2]), 0.22);
+          if (bx === 2 || by === 2) return mixc(rgb(col[0]), rgb(col[1]), 0.35);
+          if (bx === 3 || by === 3) return mixc(rgb(col[2]), rgb(col[1]), 0.55);
+        }
+        const md = Math.abs(lx - 7.5) + Math.abs(ly - 7.5);
+        if (t === T.RUG && md < 2.2) return warmHi(rgb(col[2]), md < 1 ? 0.16 : 0.04);
+        if (t === T.RUG && Math.abs(md - 3.6) < 0.7) return mixc(rgb(col[0]), rgb(col[1]), 0.35);
+        return (ly & 2) === 0 ? mixc(rgb(col[1]), rgb(col[0]), 0.16) : rgb(col[1]);
       }
       case T.FLOOR: {
-        const bx = x % 8, by = y % 8;
+        const bx = x & 7, by = y & 7;
         const k = n2(x >> 3, y >> 3, 91);
-        let c = mixc(rgb(P.s[0]), rgb(P.s[1]), k);
-        if (bx === 0 || by === 0) c = mul(c, 0.72); else if (bx === 1 || by === 1) c = mixc(c, [255, 255, 255], 0.1);
+        let c = mixc(rgb(P.s[0]), rgb(P.s[1]), 0.25 + k * 0.5);
+        if (bx === 0 || by === 0) return mixc(rgb(P.s[0]), rgb(P.s[1]), 0.18);
+        if (bx === 1 || by === 1) c = warmHi(c, 0.16);
+        else if (bx === 7 || by === 7) c = coolSh(c, 0.90);
         return c;
       }
       case T.WALL: {
         const row = Math.floor(y / 5), off = (row & 1) * 4;
-        const bx = (x + off) % 8;
-        let c = mixc(rgb(P.c[1]), rgb(P.c[2]), n2((x + off) >> 3, row, 97) * 0.6);
-        if (y % 5 === 0 || bx === 0) c = rgb(P.c[0]);
+        const bx = (x + off) % 8, by = y % 5;
+        if (by === 0 || bx === 0) return mixc(rgb(P.c[0]), rgb(P.c[1]), 0.34);
+        let c = mixc(rgb(P.c[1]), rgb(P.c[2]), n2((x + off) >> 3, row, 97) * 0.45);
+        if (by === 1 || bx === 1) c = warmHi(c, 0.16);
+        else if (by === 4) c = coolSh(c, 0.90);
         return c;
       }
       case T.WATER: case T.DEEP: case T.SWAMP + 100: {
-        const f = U.fbm(x / 34, y / 34, 101, 2);
-        let c = t === T.DEEP ? mixc(rgb(P.w[0]), rgb(P.w[1]), f * 0.6) : mixc(rgb(P.w[1]), rgb(P.w[2]), f * 0.5);
+        const f = U.fbm(x / 36, y / 36, 101, 2);
+        const fv = f * 0.88 + (dither(x, y) - 0.5) * 0.05;
+        if (t === T.DEEP) {
+          return fv > 0.58 ? mixc(rgb(P.w[0]), rgb(P.w[1]), 0.42) : fv < 0.34 ? coolSh(rgb(P.w[0]), 0.90) : rgb(P.w[0]);
+        }
+        let c = fv > 0.68 ? warmHi(rgb(P.w[2]), 0.08) : fv > 0.42 ? mixc(rgb(P.w[1]), rgb(P.w[2]), 0.38) : rgb(P.w[1]);
+        const c1 = Math.sin(x * 0.38 + y * 0.22 + f * 6) * Math.cos(y * 0.42 - x * 0.16 + f * 4);
+        if (c1 > 0.78) c = mixc(c, rgb(P.w[3]), 0.14);
         return c;
       }
       case T.LAVA: {
-        const f = U.fbm(x / 12, y / 12, 111, 3);
-        return f > 0.62 ? [60, 24, 20] : f > 0.52 ? [200, 60, 20] : f > 0.36 ? [240, 110, 30] : [255, 190, 70];
+        const f = U.fbm(x / 14, y / 14, 111, 3) + (dither(x, y) - 0.5) * 0.03;
+        return f > 0.63 ? coolSh([64, 28, 30], 0.92) : f > 0.53 ? [184, 62, 28] : f > 0.38 ? [226, 112, 38] : warmHi([242, 186, 84], 0.18);
       }
       case T.ICE: {
-        const f = U.fbm(x / 20, y / 20, 121, 2);
-        let c = mixc([160, 210, 240], [210, 240, 255], f);
-        if (((x + y) % 23) === 0 && n2(x >> 3, y >> 3, 3) > 0.6) c = [255, 255, 255];
-        if (Math.abs(U.fbm(x / 11, y / 11, 123, 2) - 0.5) < 0.015) c = [120, 170, 210];
+        const f = U.fbm(x / 22, y / 22, 121, 2) + (dither(x, y) - 0.5) * 0.04;
+        let c = f > 0.62 ? [204, 232, 246] : f > 0.35 ? [178, 214, 238] : coolSh([154, 194, 224], 0.94);
+        if (((x + y) % 29) === 0 && n2(x >> 3, y >> 3, 3) > 0.68) c = [232, 244, 252];
+        if (Math.abs(U.fbm(x / 11, y / 11, 123, 2) - 0.5) < 0.012) c = [138, 178, 214];
         return c;
       }
       case T.PIT: {
@@ -215,189 +338,219 @@
           const st = n2(x, y, 177); if (st > 0.985) return [255, 255, 255]; if (st > 0.97) return [150, 170, 220];
           return mixc([4, 6, 18], [14, 20, 44], U.fbm(x / 30, y / 30, 181, 2));
         }
-        if (lip && ly < 4) return mul(rgb(P.c ? P.c[1] : '#2a2438'), 0.55 - ly * 0.1);
+        if (lip && ly < 4) return coolSh(rgb(P.c ? P.c[1] : '#2a2438'), 0.55 - ly * 0.1);
         return [6, 4, 10];
       }
       case T.BRIDGE: {
         const hor = m && m.T(tx, ty - 1) !== T.BRIDGE && m.T(tx, ty + 1) !== T.BRIDGE;
         const a = hor ? lx : ly, b2 = hor ? ly : lx;
-        if (b2 < 2 || b2 > 13) return b2 === 0 || b2 === 15 ? [60, 40, 24] : [110, 74, 44];
-        let c = (a % 4 === 0) ? rgb('#6a4424') : rgb('#a8784a');
-        if (n2(x, y, 5) > 0.9) c = mul(c, 0.9);
+        // 양옆 난간 + 기둥 + 따뜻한 윗면
+        if (b2 < 2 || b2 > 13) {
+          const post = (a & 7) < 2;
+          if (b2 === 0 || b2 === 15) return post ? coolSh([56, 36, 22], 0.85) : coolSh([64, 42, 26], 0.85);
+          return post ? warmHi([142, 98, 60], 0.2) : (b2 === 1 ? warmHi([122, 82, 48], 0.16) : coolSh([98, 66, 40], 0.9));
+        }
+        if (b2 === 2 || b2 === 13) return coolSh([76, 50, 30], 0.82); // 난간 아래 그림자
+        const pIdx = a >> 2, pa = a & 3;
+        if (pa === 0) return coolSh(rgb('#583620'), 0.84);
+        let c = n2(pIdx, hor ? ty : tx, 5) > 0.5 ? rgb('#b08050') : rgb('#9c6e42');
+        if (pa === 1) c = warmHi(c, 0.2);
+        else if (pa === 3) c = coolSh(c, 0.84);
+        if (pa === 2 && (b2 === 4 || b2 === 11)) c = [72, 74, 86]; // 쇠못
         return c;
       }
       case T.CLOUD: {
-        const f = U.fbm(x / 16, y / 16, 131, 3);
-        return f > 0.6 ? [255, 255, 255] : f > 0.42 ? [236, 238, 255] : [212, 214, 246];
+        const f = U.fbm(x / 18, y / 18, 131, 3) + (dither(x, y) - 0.5) * 0.03;
+        return f > 0.62 ? [244, 246, 252] : f > 0.44 ? [232, 236, 248] : coolSh([214, 218, 242], 0.96);
       }
       case T.CRYSTAL: {
         const cell = n2(Math.floor((x + y * 0.5) / 7), Math.floor((y - x * 0.4) / 7), 141);
-        let c = band(PAL.planet.s, cell);
-        if (((x * 3 + y * 5) % 17) === 0) c = [255, 248, 200];
+        let c = band(PAL.planet.s, cell, x, y);
+        if (((x * 3 + y * 5) % 23) === 0) c = mixc(c, [248, 242, 212], 0.55);
         return c;
       }
       case T.METAL: {
-        const bx = x % 16, by = y % 16;
-        let c = [74, 82, 98];
-        if (bx === 0 || by === 0) c = [40, 46, 58]; else if (bx === 1 || by === 1) c = [104, 112, 130];
-        if ((bx === 3 || bx === 12) && (by === 3 || by === 12)) c = [150, 158, 176];
+        const bx = x & 15, by = y & 15;
+        let c = [78, 88, 106];
+        if (bx === 0 || by === 0) return [56, 64, 80];
+        if (bx === 15 || by === 15) return [66, 74, 92];
+        if (bx === 1 || by === 1) c = warmHi([98, 108, 128], 0.14);
+        else {
+          const br = ((bx + by) & 7);
+          if (br === 2 || br === 3) c = [86, 96, 114];
+          else if (br === 6) c = coolSh([70, 80, 96], 0.94);
+        }
+        const rx = bx === 3 || bx === 12, ry = by === 3 || by === 12;
+        if (rx && ry) return [156, 166, 184];
+        if ((bx === 4 || bx === 13) && (by === 4 || by === 13)) return [58, 66, 82];
+        if ((bx === 2 || bx === 11) && (by === 2 || by === 11)) return [112, 122, 140];
         return c;
       }
       case T.MEADOW: case T.PETALS: {
-        // 꽃밭: 풀 위에 작은 꽃 무더기 · 꽃잎
         let c = base(T.GRASS, P, x, y, v, m, tx, ty);
         const cx = x >> 2, cy = y >> 2, r = n2(cx, cy, 331);
-        if (t === T.MEADOW && r > 0.82 && U.vnoise(x / 20, y / 20, 332) > 0.42) {
+        if (t === T.MEADOW && r > 0.88 && U.vnoise(x / 20, y / 20, 332) > 0.45) {
           const ox = 1 + ((n2(cx, cy, 333) * 2) | 0), oy = 1 + ((n2(cx, cy, 335) * 2) | 0), lx2 = x & 3, ly2 = y & 3;
-          const cols = [P.g[3], '#ffffff', '#ffd84a', '#ff8ab8', '#b8a8ff'];
-          const fc = rgb(cols[(n2(cx, cy, 337) * cols.length) | 0]);
-          if ((lx2 === ox && ly2 === oy)) return mixc(fc, [255, 255, 255], 0.35);
-          if (Math.abs(lx2 - ox) + Math.abs(ly2 - oy) === 1) return fc;
+          const cols = [P.g[3], '#ece4d8', '#ecc85c', '#e698b8', '#b8ace6'];
+          const fc = mixc(rgb(cols[(n2(cx, cy, 337) * cols.length) | 0]), c, 0.2);
+          if (lx2 === ox && ly2 === oy) return warmHi(fc, 0.25);
+          if (Math.abs(lx2 - ox) + Math.abs(ly2 - oy) === 1) return ly2 > oy ? coolSh(fc, 0.90) : fc;
         }
-        if (t === T.PETALS) { const q = n2(x, y, 339); if (q > 0.992) return rgb(P.g[3]); if (q > 0.987) return mixc(c, [255, 240, 248], 0.6); }
+        if (t === T.PETALS) { const q = n2(x, y, 339); if (q > 0.994) return mixc(rgb(P.g[3]), c, 0.25); if (q > 0.990) return mixc(c, [242, 232, 238], 0.42); }
         return c;
       }
       case T.DRY: {
-        // 마른 풀: 누런 바탕에 짚 같은 줄
-        const f = U.fbm(x / 24, y / 24, 341, 3);
+        const f = U.fbm(x / 26, y / 26, 341, 3);
         const lo = mixc(rgb(P.g[0]), rgb(P.s[0]), 0.55), mid = mixc(rgb(P.g[1]), rgb(P.s[1]), 0.6), hi = mixc(rgb(P.g[2]), rgb(P.s[2]), 0.6);
-        let c = f < 0.36 ? lo : f < 0.7 ? mid : hi;
+        const fv = f + (dither(x, y) - 0.5) * 0.04;
+        let c = fv < 0.36 ? mixc(lo, mid, 0.35) : fv < 0.7 ? mid : mixc(hi, mid, 0.3);
         const cx = x >> 2, cy = y >> 2;
-        if (n2(cx, cy, 343) > 0.72) { const ox = (n2(cx, cy, 345) * 3) | 0; if ((x & 3) === ox && (y & 3) >= 1) c = (y & 3) === 1 ? mixc(hi, [255, 250, 210], 0.35) : hi; }
+        if (n2(cx, cy, 343) > 0.84) { const ox = (n2(cx, cy, 345) * 3) | 0; if ((x & 3) === ox && (y & 3) >= 1) c = mixc(c, hi, 0.45); }
         return c;
       }
       case T.MOSS: {
-        // 이끼: 어두운 초록 덩어리 사이로 돌이 비친다
-        const f = U.fbm(x / 9, y / 9, 351, 3);
-        const g0 = mixc(rgb(P.g[0]), [36, 64, 40], 0.45), g1 = mixc(rgb(P.g[1]), [60, 100, 56], 0.4);
-        let c = f > 0.56 ? g1 : f > 0.4 ? g0 : mixc(rgb(P.c[1]), g0, 0.4);
+        const f = U.fbm(x / 11, y / 11, 351, 3);
+        const g0 = mixc(rgb(P.g[0]), [44, 70, 48], 0.45), g1 = mixc(rgb(P.g[1]), [64, 98, 60], 0.4);
+        let c = f > 0.56 ? g1 : f > 0.4 ? g0 : mixc(g0, rgb(P.c[1]), 0.32);
         const q = n2(x >> 1, y >> 1, 353);
-        if (f > 0.5 && q > 0.93) c = mixc(g1, [200, 230, 150], 0.35);
+        if (f > 0.5 && q > 0.96) c = warmHi(g1, 0.22);
         return c;
       }
       case T.LEAVES: {
-        // 숲 바닥: 흙 위에 떨어진 잎
-        const f = U.fbm(x / 14, y / 14, 361, 2);
-        let c = mixc(rgb(P.d[0]), rgb(P.g[0]), 0.35 + f * 0.3);
+        const f = U.fbm(x / 16, y / 16, 361, 2);
+        let c = mixc(rgb(P.d[0]), rgb(P.g[0]), 0.38 + f * 0.25);
         const cx = x >> 2, cy = y >> 2, r = n2(cx, cy, 363);
-        if (r > 0.45) {
+        if (r > 0.68) {
           const lx2 = x & 3, ly2 = y & 3, ox = (n2(cx, cy, 365) * 2) | 0, oy = (n2(cx, cy, 367) * 2) | 0;
           if (lx2 >= ox && lx2 <= ox + 1 && ly2 >= oy && ly2 <= oy + 1 && !(lx2 === ox + 1 && ly2 === oy)) {
             const k = n2(cx, cy, 369);
-            const lc = k < 0.4 ? rgb(P.g[1]) : k < 0.65 ? rgb(P.g[0]) : k < 0.85 ? [196, 128, 58] : [168, 84, 44];
-            return lx2 === ox && ly2 === oy ? mixc(lc, [255, 255, 220], 0.2) : lc;
+            const lc = k < 0.4 ? rgb(P.g[1]) : k < 0.65 ? rgb(P.g[0]) : k < 0.85 ? [174, 122, 68] : [156, 94, 58];
+            return mixc(c, lc, 0.55);
           }
         }
-        if (n2(x, y, 371) > 0.985) c = mul(c, 0.7);
         return c;
       }
       case T.MUD: {
-        const f = U.fbm(x / 11, y / 11, 381, 3);
-        let c = mixc([70, 52, 38], mul(rgb(P.d[0]), 0.8), 0.4);
-        if (f > 0.62) c = mixc(rgb(P.w[2]), [90, 76, 60], 0.55);          // 물웅덩이
-        else if (f > 0.56) c = [58, 42, 30];
-        else if (f < 0.3) c = mixc(c, rgb(P.d[1]), 0.35);
-        if (f > 0.66 && n2(x, y, 383) > 0.9) c = mixc(c, [255, 255, 255], 0.4);
+        const f = U.fbm(x / 13, y / 13, 381, 3);
+        let c = mixc([74, 56, 44], rgb(P.d[0]), 0.35);
+        if (f > 0.62) c = mixc(rgb(P.w[2]), [90, 78, 66], 0.55);
+        else if (f > 0.56) c = mixc(c, [58, 44, 36], 0.45);
+        else if (f < 0.3) c = mixc(c, rgb(P.d[1]), 0.3);
         return c;
       }
       case T.ROCKY: {
-        // 맨 바위: 결 · 금 · 자잘한 돌
         const C = P.c.map(rgb);
-        const f = U.fbm(x / 16, y / 16, 391, 3);
-        let c = mixc(mixc(C[1], C[2], 0.55), rgb(P.d[1]), 0.25);
-        if (f > 0.62) c = mixc(C[2], [255, 255, 255], 0.08); else if (f < 0.38) c = mixc(C[1], C[0], 0.3);
-        if (Math.abs(U.fbm(x / 10, y / 10, 393, 2) - 0.5) < 0.018) c = C[0];
-        const q = n2(x >> 1, y >> 1, 395); if (q > 0.965) c = mul(c, 0.8); else if (q > 0.955) c = mixc(c, [255, 255, 255], 0.2);
+        const f = U.fbm(x / 18, y / 18, 391, 3) + (dither(x, y) - 0.5) * 0.03;
+        let c = mixc(mixc(C[1], C[2], 0.52), rgb(P.d[1]), 0.25);
+        if (f > 0.62) c = mixc(c, C[2], 0.35); else if (f < 0.38) c = mixc(c, C[0], 0.30);
+        if (Math.abs(U.fbm(x / 10, y / 10, 393, 2) - 0.5) < 0.015) c = mixc(c, C[0], 0.42);
+        const q = n2(x >> 1, y >> 1, 395); if (q > 0.985) c = coolSh(c, 0.90);
         return c;
       }
       case T.GRAVEL: {
-        // 자갈: 흙 바탕에 작은 돌
-        let c = mixc(rgb(P.d[0]), rgb(P.s[0]), 0.5);
-        vor(x, y, 3.2, 401);
-        if (VD1 < 1.25) { const k = VID; c = k < 0.3 ? [120, 116, 110] : k < 0.6 ? mixc(rgb(P.s[1]), [150, 146, 140], 0.5) : k < 0.85 ? [170, 164, 152] : mul(rgb(P.d[1]), 0.9); if (x - VCX + y - VCY < -0.6) c = mixc(c, [255, 255, 255], 0.22); }
-        else if (VD1 < 1.8) c = mul(c, 0.82);
+        let c = mixc(rgb(P.d[0]), rgb(P.s[0]), 0.52);
+        vor(x, y, 3.6, 401);
+        if (VD1 < 1.25) { const k = VID; c = k < 0.3 ? mixc(c, [120, 118, 118], 0.5) : k < 0.6 ? mixc(c, rgb(P.s[1]), 0.45) : mixc(c, [166, 158, 146], 0.45); }
+        else if (VD1 < 1.7) c = coolSh(c, 0.90);
         return c;
       }
       case T.CRACKED: {
-        // 갈라진 땅
         const base0 = P.ash ? rgb(P.ash[1]) : rgb(P.d[1]);
         vor(x, y, 7, 411);
-        let c = mixc(base0, rgb(P.s[1]), 0.45 + VID * 0.2);
-        if (VD2 - VD1 < 0.8) return mul(c, 0.74);
-        if (VD2 - VD1 < 1.6) c = mul(c, 0.92); else if (x - VCX + y - VCY < -2) c = mixc(c, [255, 255, 255], 0.08);
+        let c = mixc(base0, rgb(P.s[1]), 0.48 + VID * 0.14);
+        if (VD2 - VD1 < 0.8) return mixc(c, rgb(P.d[0]), 0.42);
+        if (VD2 - VD1 < 1.6) c = coolSh(c, 0.91); else if (x - VCX + y - VCY < -2) c = warmHi(c, 0.14);
         return c;
       }
       case T.COBBLE: {
-        const cols = [mixc(rgb(P.s[0]), [120, 116, 112], 0.4), mixc(rgb(P.s[1]), [150, 146, 140], 0.35), mixc(rgb(P.s[2]), [180, 176, 168], 0.3)];
-        return stones(x, y, 5.2, 421, cols, mul(rgb(P.d[0]), 0.72), 1.05);
+        // 조약돌 광장: 눈 피로 최대 원인이었던 줄눈/돌 명암 편차를 부드럽게 통합 + 차분한 밝기 유지
+        const cMid = mixc(rgb(P.s[0]), [134, 130, 126], 0.56);
+        const cols = [mixc(cMid, [118, 114, 110], 0.42), cMid, mixc(cMid, rgb(P.s[1]), 0.34)];
+        return stones(x, y, 5.6, 421, cols, mixc(cMid, rgb(P.d[0]), 0.48), 1.0);
       }
       case T.BRICK: {
-        // 헤링본 벽돌
+        // 헤링본 벽돌: 줄눈·적토 대비를 부드럽게 정돈
         const bx = Math.floor(x / 8), by = Math.floor(y / 8), lx2 = x & 7, ly2 = y & 7;
         const vert = (bx + by) & 1;
         const a = vert ? lx2 : ly2, b2 = vert ? ly2 : lx2;
-        const cols = [[138, 70, 56], [166, 88, 66], [190, 110, 84]];
-        if (a === 0 || a === 4 || b2 === 0) return [96, 62, 52];
-        let c = cols[(n2(bx * 2 + (a > 4 ? 1 : 0), by, 431) * 3) | 0];
-        if (a === 1 || a === 5) c = mixc(c, [255, 230, 200], 0.14);
+        const cols = [[148, 86, 70], [158, 94, 76], [168, 104, 82], [176, 112, 88]];
+        if (a === 0 || a === 4 || b2 === 0) return [124, 78, 66];
+        const bk = n2(bx * 2 + (a > 4 ? 1 : 0), by, 431);
+        let c = cols[(bk * 4) | 0];
+        if (a === 1 || a === 5) c = warmHi(c, 0.18);
+        else if (a === 3 || a === 7) c = coolSh(c, 0.90);
+        else if (b2 === 7) c = coolSh(c, 0.91);
+        else if (b2 === 1) c = warmHi(c, 0.14);
+        if (n2(x, y, 433) > 0.985) c = coolSh(c, 0.92);
         return c;
       }
       case T.MARBLE: {
-        // 흰 대리석 격자 + 결
+        // 흰 대리석: 격자 및 대조 대비 완화
         const bx = x >> 3, by = y >> 3, lx2 = x & 7, ly2 = y & 7;
-        let c = (bx + by) & 1 ? [222, 222, 232] : [200, 204, 218];
-        if (lx2 === 0 || ly2 === 0) c = [168, 172, 190];
-        const vein = Math.abs(U.fbm(x / 13, y / 13, 441, 3) - 0.5);
-        if (vein < 0.02) c = mul(c, 0.86);
-        if (lx2 === 1 && ly2 === 1) c = [246, 246, 252];
+        let c = (bx + by) & 1 ? [218, 220, 228] : [206, 210, 222];
+        if (lx2 === 0 || ly2 === 0) return [184, 188, 202];
+        const v1 = Math.abs(U.fbm(x / 13, y / 13, 441, 3) - 0.5);
+        const v2 = Math.abs(U.fbm(x / 7 + 4, y / 7, 443, 2) - 0.5);
+        if (v1 < 0.018) c = mixc(c, [182, 186, 200], 0.55);
+        else if (v1 < 0.035 || v2 < 0.014) c = coolSh(c, 0.93);
+        if (lx2 === 1 || ly2 === 1) c = warmHi(c, 0.14);
+        if (lx2 === 7 || ly2 === 7) c = coolSh(c, 0.92);
+        if (lx2 === 2 && ly2 === 2 && ((bx + by) & 1)) c = [234, 236, 242];
         return c;
       }
       case T.SANDSTONE: case T.HIERO: {
-        // 큰 사암 판석 (HIERO: 판석마다 새긴 문양)
         const row = Math.floor(y / 8), off = (row & 1) * 8;
         const bx = Math.floor((x + off) / 16), lx2 = (x + off) & 15, ly2 = y & 7;
         const C = [rgb(PAL.yellow.s[0]), rgb(PAL.yellow.s[1]), rgb(PAL.yellow.s[2])];
-        if (lx2 === 0 || ly2 === 0) return mul(C[0], 0.7);
-        let c = mixc(C[1], C[(n2(bx, row, 451) * 3) | 0], 0.5);
-        if (ly2 === 1 || lx2 === 1) c = mixc(c, [255, 250, 230], 0.2);
-        if (ly2 === 7 || lx2 === 15) c = mul(c, 0.88);
+        if (lx2 === 0 || ly2 === 0) return mixc(C[0], C[1], 0.25);
+        let c = mixc(C[1], C[(n2(bx, row, 451) * 3) | 0], 0.35);
+        if (ly2 === 1 || lx2 === 1) c = warmHi(c, 0.18);
+        if (ly2 === 7 || lx2 === 15) c = coolSh(c, 0.90);
         if (t === T.HIERO && n2(bx, row, 453) > 0.55 && lx2 > 3 && lx2 < 13 && ly2 > 1 && ly2 < 7) {
           const g = (n2(bx, row, 455) * 5) | 0, gx = lx2 - 4, gy = ly2 - 2;
-          const on = g === 0 ? (gx === 4 && gy < 4) || (gy === 1 && gx > 2 && gx < 6)                   // 앙크
-            : g === 1 ? (gy === 2 && gx > 1 && gx < 7) || (gy === 1 && (gx === 3 || gx === 5)) || (gx === 4 && gy === 2)   // 눈
-            : g === 2 ? (gx === 2 && gy < 5) || (gy === 4 && gx < 7) || (gx === 6 && gy > 1)             // 새 발자국
-            : g === 3 ? (gy === 0 && gx > 1 && gx < 7) || (gy === 4 && gx > 1 && gx < 7) || gx === 4          // 기둥
-            : ((gx + gy) % 3 === 0 && gy < 5);                                                         // 물결
-          if (on) c = mul(c, 0.62);
+          const on = g === 0 ? (gx === 4 && gy < 4) || (gy === 1 && gx > 2 && gx < 6)
+            : g === 1 ? (gy === 2 && gx > 1 && gx < 7) || (gy === 1 && (gx === 3 || gx === 5)) || (gx === 4 && gy === 2)
+            : g === 2 ? (gx === 2 && gy < 5) || (gy === 4 && gx < 7) || (gx === 6 && gy > 1)
+            : g === 3 ? (gy === 0 && gx > 1 && gx < 7) || (gy === 4 && gx > 1 && gx < 7) || gx === 4
+            : ((gx + gy) % 3 === 0 && gy < 5);
+          if (on) c = mixc(c, C[0], 0.58);
         }
-        if (n2(x, y, 457) > 0.99) c = mul(c, 0.85);
         return c;
       }
       case T.PLANK: {
-        // 부두 판자 (틈이 보이는 가로 널)
-        const plank = Math.floor(y / 5), seam = (x + plank * 11) % 24;
-        if (y % 5 === 0) return [40, 30, 26];
-        let c = n2(plank, Math.floor((x + plank * 11) / 24), 461) > 0.5 ? [150, 116, 82] : [134, 100, 70];
-        if (seam === 0) c = [78, 56, 40];
-        else if (seam === 2 && y % 5 === 2) c = [70, 70, 80];                       // 못
-        else if (y % 5 === 1) c = mixc(c, [255, 240, 210], 0.18);
-        if (n2(x >> 1, plank, 463) > 0.9) c = mul(c, 0.9);
+        const plank = Math.floor(y / 5), py = y % 5, seam = (x + plank * 11) % 24;
+        const pMid = [144, 110, 78];
+        if (py === 0) return [96, 70, 50];
+        let c = n2(plank, Math.floor((x + plank * 11) / 24), 461) > 0.5 ? [152, 116, 82] : [138, 104, 72];
+        if (seam === 0) return [106, 78, 56];
+        if (seam === 2 && py === 2) return mixc(pMid, [86, 84, 94], 0.45);
+        if (py === 1) c = warmHi(c, 0.16);
+        else if (py === 4) c = coolSh(c, 0.90);
         return c;
       }
       case T.PLAZA: {
-        // 광장: 가운데서 퍼지는 동심원 포석
+        // 광장: 동심원 포석의 줄눈·채도·명도 편차를 부드럽게 정돈 + 차분한 밝기 유지
         const pz = m && m.plazaNear ? m.plazaNear(x, y) : null;
         if (!pz) return base(T.COBBLE, P, x, y, v, m, tx, ty);
         const dx = x - pz.x, dy = y - pz.y, r = Math.sqrt(dx * dx + dy * dy);
         const ring = Math.floor(r / 5), ang = Math.atan2(dy, dx) + ring * 0.37;
         const seg = Math.max(6, Math.round((ring + 0.5) * 5 * Math.PI * 2 / 7));
         const a = ((ang / (Math.PI * 2)) * seg % 1 + 1) % 1;
-        const cols = pz.cols || [rgb(P.s[0]), rgb(P.s[1]), rgb(P.s[2])];
-        if (r < 6) return r < 4 ? mixc(cols[2], [255, 240, 200], 0.3) : mul(cols[0], 0.7);
-        if (r % 5 < 0.9 || a < 0.06) return mul(cols[0], 0.66);
-        let c = cols[((n2(ring, Math.floor(ang / (Math.PI * 2) * seg), 471) * 3) | 0)];
-        if (ring % 4 === 3) c = mixc(c, pz.accent ? rgb(pz.accent) : [200, 90, 70], 0.35);
-        if (r % 5 < 1.8) c = mixc(c, [255, 255, 255], 0.12);
+        const cols = pz.cols || [mixc(rgb(P.s[0]), rgb(P.d[2]), 0.35), mixc(rgb(P.s[0]), rgb(P.s[1]), 0.25), mixc(rgb(P.s[1]), rgb(P.s[2]), 0.2)];
+        const mid = cols[1];
+        if (r < 6) {
+          if (r < 2.2) return mixc(mid, [232, 206, 142], 0.6);
+          if (r < 4.2) return mixc(cols[2], mid, ((Math.floor(dx + dy) & 1) ? 0.15 : 0.35));
+          return mixc(cols[0], mid, 0.25);
+        }
+        const rm = r % 5;
+        if (rm < 0.85 || a < 0.065) return mixc(cols[0], mid, 0.15);
+        const k = n2(ring, Math.floor(ang / (Math.PI * 2) * seg), 471);
+        let c = mixc(cols[(k * 3) | 0], mid, 0.42);
+        if (ring % 4 === 3) c = mixc(c, pz.accent ? rgb(pz.accent) : [188, 108, 90], 0.22);
+        if (rm < 1.7 || a < 0.14) c = warmHi(c, 0.16);
+        else if (rm > 4.2 || a > 0.92) c = coolSh(c, 0.90);
+        if (n2(x, y, 473) > 0.985) c = coolSh(c, 0.92);
         return c;
       }
       case T.CAVE: case T.ROOTS: case T.ORE: {
@@ -405,78 +558,78 @@
         const C = P.c.map(rgb);
         const f = U.fbm(x / 12, y / 12, 481, 3);
         let c = mixc(rgb(P.d[0]), C[1], 0.35 + f * 0.3);
-        if (f > 0.64) c = mixc(c, C[2], 0.35); else if (f < 0.34) c = mul(c, 0.86);
-        vor(x, y, 4.5, 483); if (VD1 < 1.2 && VID > 0.7) c = mixc(C[2], [255, 255, 255], 0.12); else if (VD1 < 1.7 && VID > 0.7) c = mul(c, 0.78);
+        if (f > 0.64) c = mixc(c, C[2], 0.35); else if (f < 0.34) c = coolSh(c, 0.86);
+        vor(x, y, 4.5, 483); if (VD1 < 1.2 && VID > 0.7) c = warmHi(C[2], 0.14); else if (VD1 < 1.7 && VID > 0.7) c = coolSh(c, 0.78);
         if (t === T.ROOTS) {
           const r1 = Math.abs(U.fbm(x / 22, y / 22, 485, 3) - 0.5), r2 = Math.abs(U.fbm(x / 17, y / 17, 487, 2) - 0.5);
-          if (r1 < 0.022 || r2 < 0.014) c = r1 < 0.01 || r2 < 0.006 ? [132, 92, 58] : [96, 64, 40];
-          else if (r1 < 0.03) c = mul(c, 0.8);
+          if (r1 < 0.022 || r2 < 0.014) c = r1 < 0.01 || r2 < 0.006 ? [136, 94, 58] : [94, 62, 40];
+          else if (r1 < 0.03) c = coolSh(c, 0.8);
         }
-        if (t === T.ORE) { const q = n2(x, y, 489); if (q > 0.992) c = [255, 236, 140]; else if (q > 0.985) c = [220, 180, 80]; }
+        if (t === T.ORE) { const q = n2(x, y, 489); if (q > 0.995) c = [234, 218, 148]; else if (q > 0.989) c = [206, 174, 96]; }
         return c;
       }
       case T.WETSTONE: {
         // 물에 젖은 돌: 청회색 판석, 줄눈의 이끼, 물웅덩이
-        const cols = [[74, 96, 112], [92, 116, 132], [112, 138, 152]];
-        let c = stones(x, y, 7, 491, cols, [46, 84, 76], 1.2);
-        const f = U.fbm(x / 15, y / 15, 493, 2);
-        if (f > 0.64) c = mixc(c, [150, 200, 230], 0.45); if (f > 0.7 && n2(x, y, 495) > 0.92) c = [220, 245, 255];
+        const cols = [[82, 102, 118], [94, 116, 132], [108, 132, 146]];
+        let c = stones(x, y, 7, 491, cols, [62, 92, 86], 1.1);
+        const f = U.fbm(x / 16, y / 16, 493, 2);
+        if (f > 0.65) c = mixc(c, [148, 194, 224], 0.35); if (f > 0.72 && n2(x, y, 495) > 0.96) c = [212, 232, 244];
         return c;
       }
       case T.MIRROR: {
-        // 거울 바닥: 짙은 보랏빛 윤기, 비스듬한 빛줄기, 별처럼 박힌 반짝임
+        // 거울 바닥: 눈부신 반짝임 완화
         const bx = x >> 4, by = y >> 4, lx2 = x & 15, ly2 = y & 15;
-        let c = (bx + by) & 1 ? [48, 36, 78] : [58, 44, 92];
-        if (lx2 === 0 || ly2 === 0) c = [120, 96, 170];
-        const d = (x + y * 0.6) % 40; if (d < 2) c = mixc(c, [220, 200, 255], 0.35); else if (d < 4) c = mixc(c, [200, 180, 255], 0.12);
-        if (n2(x, y, 501) > 0.994) c = [255, 255, 255];
+        let c = (bx + by) & 1 ? [52, 40, 80] : [58, 46, 90];
+        if (lx2 === 0 || ly2 === 0) c = [104, 86, 148];
+        const d = (x + y * 0.6) % 40; if (d < 2) c = mixc(c, [214, 198, 244], 0.25); else if (d < 4) c = mixc(c, [196, 180, 236], 0.08);
+        if (n2(x, y, 501) > 0.996) c = [228, 220, 246];
         return c;
       }
       case T.ICEBRICK: {
         const row = Math.floor(y / 6), off = (row & 1) * 6, bx = Math.floor((x + off) / 12), lx2 = (x + off) % 12, ly2 = y % 6;
-        if (lx2 === 0 || ly2 === 0) return [120, 150, 190];
-        let c = mixc([176, 206, 232], [214, 236, 250], n2(bx, row, 511));
-        if (ly2 === 1) c = mixc(c, [255, 255, 255], 0.35);
-        if (Math.abs(U.fbm(x / 8, y / 8, 513, 2) - 0.5) < 0.02) c = [150, 186, 220];
+        if (lx2 === 0 || ly2 === 0) return [138, 168, 204];
+        let c = mixc([180, 206, 228], [208, 228, 244], n2(bx, row, 511));
+        if (ly2 === 1) c = mixc(c, [238, 246, 252], 0.30);
+        if (Math.abs(U.fbm(x / 8, y / 8, 513, 2) - 0.5) < 0.016) c = [156, 188, 220];
         return c;
       }
       case T.GRATE: {
         // 쇠 격자: 구멍 사이로 아래 어둠, 볼트
         const lx2 = x & 7, ly2 = y & 7, bx = x >> 4, by = y >> 4;
-        if ((x & 15) === 0 || (y & 15) === 0) return [60, 66, 80];
-        if (lx2 > 1 && lx2 < 6 && ly2 > 1 && ly2 < 6) return (x & 15) > 7 === (y & 15) > 7 ? [10, 12, 18] : [16, 18, 26];
-        let c = [98, 106, 124];
-        if (lx2 === 1 || ly2 === 1) c = [132, 140, 158];
-        if (n2(bx, by, 521) > 0.8) c = mixc(c, [150, 110, 80], 0.3);   // 녹
+        if ((x & 15) === 0 || (y & 15) === 0) return coolSh([56, 62, 78], 0.9);
+        if (lx2 > 1 && lx2 < 6 && ly2 > 1 && ly2 < 6) return (x & 15) > 7 === (y & 15) > 7 ? [10, 12, 20] : [16, 18, 28];
+        let c = [98, 108, 126];
+        if (lx2 === 1 || ly2 === 1) c = [138, 146, 166];
+        if (n2(bx, by, 521) > 0.8) c = mixc(c, [152, 110, 80], 0.3);   // 녹
         return c;
       }
       case T.CHECKER: {
         // 성 바닥: 검은 대리석과 짙은 진홍 바둑판, 네 칸마다 금줄
         const bx = x >> 4, by = y >> 4, lx2 = x & 15, ly2 = y & 15;
-        let c = (bx + by) & 1 ? [30, 24, 38] : [84, 24, 40];
-        if (((bx & 3) === 0 && lx2 === 0) || ((by & 3) === 0 && ly2 === 0)) return [200, 160, 80];
-        if (lx2 === 0 || ly2 === 0) c = mul(c, 0.7);
+        let c = (bx + by) & 1 ? [30, 24, 40] : [86, 24, 42];
+        if (((bx & 3) === 0 && lx2 === 0) || ((by & 3) === 0 && ly2 === 0)) return warmHi([204, 162, 80], 0.12);
+        if (lx2 === 0 || ly2 === 0) c = coolSh(c, 0.7);
         const vein = Math.abs(U.fbm(x / 11, y / 11, 531, 3) - 0.5); if (vein < 0.02) c = mixc(c, [255, 255, 255], 0.12);
-        if (lx2 === 1 || ly2 === 1) c = mixc(c, [255, 255, 255], 0.06);
+        if (lx2 === 1 || ly2 === 1) c = warmHi(c, 0.08);
         return c;
       }
       case T.PANEL: {
         // 정거장 판: 네모 판 · 빛줄 · 나사
         const lx2 = x & 15, ly2 = y & 15, bx = x >> 4, by = y >> 4;
-        let c = [58, 66, 84];
-        if (lx2 === 0 || ly2 === 0) c = [26, 30, 42]; else if (lx2 === 1 || ly2 === 1) c = [84, 94, 116];
-        if ((lx2 === 3 || lx2 === 12) && (ly2 === 3 || ly2 === 12)) c = [130, 140, 160];
-        if (n2(bx, by, 541) > 0.7 && ly2 === 8 && lx2 > 3 && lx2 < 12) c = [90, 220, 255];
+        let c = [58, 66, 86];
+        if (lx2 === 0 || ly2 === 0) c = [24, 28, 42]; else if (lx2 === 1 || ly2 === 1) c = [86, 98, 120];
+        if ((lx2 === 3 || lx2 === 12) && (ly2 === 3 || ly2 === 12)) c = [142, 152, 174];
+        if (n2(bx, by, 541) > 0.7 && ly2 === 8 && lx2 > 3 && lx2 < 12) c = [94, 224, 255];
         return c;
       }
       case T.SKYTILE: {
-        // 구름 신전 바닥: 옅은 하늘빛 대리석 + 금 테
+        // 구름 신전 바닥: 옅은 하늘빛 대리석 + 부드러운 금 테
         const bx = x >> 4, by = y >> 4, lx2 = x & 15, ly2 = y & 15;
-        let c = mixc([232, 238, 252], [210, 222, 246], n2(bx, by, 551));
-        if (lx2 === 0 || ly2 === 0) c = [230, 196, 110];
-        else if (lx2 === 1 || ly2 === 1) c = [250, 252, 255];
+        let c = mixc([224, 230, 244], [210, 220, 238], n2(bx, by, 551));
+        if (lx2 === 0 || ly2 === 0) c = [214, 188, 124];
+        else if (lx2 === 1 || ly2 === 1) c = [238, 240, 248];
         const cx = lx2 - 7.5, cy = ly2 - 7.5, r = Math.sqrt(cx * cx + cy * cy);
-        if (Math.abs(r - 4.5) < 0.6 && (bx + by) % 2 === 0) c = [226, 206, 150];
+        if (Math.abs(r - 4.5) < 0.6 && (bx + by) % 2 === 0) c = [218, 200, 152];
         return c;
       }
       default: return [0, 0, 0];
@@ -595,20 +748,20 @@
     else if (edge <= -0.1 && edge > -0.16) c = mul(c, 0.9);
     // 용암 둘레: 식은 딱지와 열기
     if (t !== T.LAVA && lava > 0.2) { c = lava > 0.42 ? mixc([40, 22, 20], [255, 120, 40], (lava - 0.42) * 1.5) : mixc(c, [60, 30, 24], (lava - 0.2) * 3); }
-    // 고원 가장자리: 옆 · 아래가 낮으면 테두리, 위가 낮으면 밝은 턱
+    // 고원 가장자리: 옆 · 아래가 낮으면 부드러운 테두리, 위가 낮으면 은은한 밝은 턱
     const hl = m.H(tx - 1, ty), hr = m.H(tx + 1, ty), hu = m.H(tx, ty - 1);
     const fl = m.T(tx - 1, ty) === T.CLIFF, fr = m.T(tx + 1, ty) === T.CLIFF;
-    if (hl < h && !fl && lx < 2) c = lx === 0 ? mul(c, 0.55) : mul(c, 0.8);
-    if (hr < h && !fr && lx > 13) c = lx === 15 ? mul(c, 0.55) : mul(c, 0.8);
-    if (hu < h && m.T(tx, ty - 1) !== T.CLIFF && ly < 2) c = ly === 0 ? mixc(c, [255, 255, 255], 0.35) : mixc(c, [255, 255, 255], 0.15);
-    // 높은 곳 옆의 낮은 칸에 드리운 그림자
-    if (hl > h && lx < 3 && m.T(tx - 1, ty) !== T.CLIFF) c = mul(c, 0.72 + lx * 0.08);
-    if (hr > h && lx > 12 && m.T(tx + 1, ty) !== T.CLIFF) c = mul(c, 0.72 + (15 - lx) * 0.08);
+    if (hl < h && !fl && lx < 2) c = lx === 0 ? mul(c, 0.78) : mul(c, 0.89);
+    if (hr < h && !fr && lx > 13) c = lx === 15 ? mul(c, 0.78) : mul(c, 0.89);
+    if (hu < h && m.T(tx, ty - 1) !== T.CLIFF && ly < 2) c = ly === 0 ? mixc(c, [246, 244, 236], 0.18) : mixc(c, [246, 244, 236], 0.08);
+    // 높은 곳 옆의 낮은 칸에 드리운 부드러운 그림자
+    if (hl > h && lx < 3 && m.T(tx - 1, ty) !== T.CLIFF) c = mul(c, 0.84 + lx * 0.05);
+    if (hr > h && lx > 12 && m.T(tx + 1, ty) !== T.CLIFF) c = mul(c, 0.84 + (15 - lx) * 0.05);
     // 절벽 면 바로 아래: 발치 그림자
-    if (m.T(tx, ty - 1) === T.CLIFF && ly < 4) c = mul(c, 0.66 + ly * 0.085);
+    if (m.T(tx, ty - 1) === T.CLIFF && ly < 4) c = mul(c, 0.80 + ly * 0.05);
     // 벽 아래 그림자 (실내 · 던전)
-    if (m.T(tx, ty - 1) === T.WALL && ly < 5) c = mul(c, 0.62 + ly * 0.075);
-    if (m.T(tx - 1, ty) === T.WALL && lx < 2 && !m.outdoor) c = mul(c, 0.8 + lx * 0.08);
+    if (m.T(tx, ty - 1) === T.WALL && ly < 5) c = mul(c, 0.78 + ly * 0.044);
+    if (m.T(tx - 1, ty) === T.WALL && lx < 2 && !m.outdoor) c = mul(c, 0.88 + lx * 0.05);
     return c;
   }
 
@@ -746,7 +899,7 @@
     return c;
   }
 
-  /** 절벽 면: 위 고원의 풀이 턱으로 늘어지고, 아래로 갈수록 어둡다 */
+  /** 절벽 면: 위 고원의 풀이 턱으로 늘어지고, 지층 음영 · 균열 · 덩굴 · 아래로 차가운 그림자 */
   function cliff(m, tx, ty, lx, ly, x, y) {
     let k = 1;
     while (k < 8 && m.T(tx, ty - k) === T.CLIFF) k++;
@@ -756,28 +909,43 @@
     const row = k - 1;                          // 위에서 몇 번째 면 줄인가
     const rows = n;
     const C = P.c.map(rgb);
-    // 바위: 세로 결 + 가로 지층
-    const vx = U.vnoise(x / 3, ty * 3.1, 211);
-    const st = Math.sin((y + U.vnoise(x / 6, y / 12, 213) * 5) * 0.9);
-    let c = vx > 0.62 ? C[2] : vx < 0.3 ? C[0] : C[1];
-    if (st > 0.93) c = mixc(c, C[2], 0.5); else if (st < -0.95) c = mixc(c, C[0], 0.6);
-    if (n2(x, y, 219) > 0.97) c = C[0];
-    // 아래로 갈수록 어둡게
+    // 바위: 세로 결 + 굽이치는 가로 지층 (디더링 반짝임 완화)
+    const vx = U.vnoise(x / 3.4, ty * 3.1, 211) + (dither(x, y) - 0.5) * 0.03;
+    const wy = y + U.vnoise(x / 6, y / 12, 213) * 5;
+    const st = Math.sin(wy * 0.85);
+    const band2 = Math.sin(wy * 0.38 + 1.2);
+    let c = vx > 0.64 ? C[2] : vx < 0.28 ? coolSh(C[0], 0.9) : C[1];
+    if (band2 > 0.72) c = mixc(c, C[2], 0.28);
+    else if (band2 < -0.68) c = coolSh(c, 0.88);
+    if (st > 0.9) c = warmHi(C[2], 0.16);
+    else if (st < -0.92) c = coolSh(C[0], 0.76);
+    // 세로 암반 균열
+    const cr = n2(x >> 1, (y >> 3) + row, 217);
+    if (cr > 0.95 && (x & 1) === 0) c = coolSh(C[0], 0.72);
+    else if (cr > 0.92 && (x & 1) === 1 && n2(x, y, 219) > 0.45) c = warmHi(C[2], 0.14);
+    if (n2(x, y, 219) > 0.965) c = coolSh(C[0], 0.85);
+    // 아래로 갈수록 차갑고 어둡게
     const depth = (row * 16 + ly) / (rows * 16);
-    c = mul(c, 1.06 - depth * 0.38);
-    // 맨 윗줄: 고원 지형이 턱처럼 늘어진다
+    c = coolSh(c, 1.08 - depth * 0.4);
+    // 맨 윗줄: 고원 지형이 입체 턱처럼 늘어지고 바로 아래 드리운 그림자
     if (row === 0) {
       const tt = m.T(tx, topY);
-      const lip = 3 + U.vnoise(x / 2.7, tx, 223) * 3.2;
+      const lip = 3 + U.vnoise(x / 2.7, tx, 223) * 3.4;
       if (ly < lip) {
         const top = base(tt === T.CLIFF ? T.GRASS : tt, P, x, y, 0, m, tx, topY);
-        c = ly > lip - 1.4 ? mul(top, 0.62) : mul(top, 0.92);
+        c = ly > lip - 1.3 ? coolSh(top, 0.62) : ly < 1.2 ? warmHi(top, 0.18) : top;
+      } else if (ly < lip + 2.2) {
+        c = coolSh(c, 0.68 + (ly - lip) * 0.12);
+      }
+      // 드문 절벽 이끼/덩굴 가닥
+      if (ly >= lip && ly < lip + 6 && n2(x, tx, 227) > 0.92 && (tt === T.GRASS || tt === T.MEADOW || tt === T.MOSS)) {
+        c = ly < lip + 3 ? rgb(P.g[1]) : rgb(P.g[0]);
       }
     }
     // 좌우 끝의 둥근 모서리
     const lc = m.T(tx - 1, ty) !== T.CLIFF, rc = m.T(tx + 1, ty) !== T.CLIFF;
-    if (lc && lx < 2) c = mul(c, lx === 0 ? 0.55 : 0.78);
-    if (rc && lx > 13) c = mul(c, lx === 15 ? 0.55 : 0.78);
+    if (lc && lx < 2) c = lx === 0 ? coolSh(c, 0.56) : warmHi(c, 0.1);
+    if (rc && lx > 13) c = coolSh(c, lx === 15 ? 0.54 : 0.78);
     return c;
   }
 
@@ -785,11 +953,22 @@
     let k = 1; while (k < 8 && (m.T(tx, ty - k) === T.CLIFF || m.T(tx, ty - k) === T.STAIRS)) k++;
     const Q = m.pal(tx, ty - k);
     const C = Q.c.map(rgb);
+    // 양옆 난간 돌기둥
     const side = lx < 2 || lx > 13;
-    if (side) return mul(C[0], lx === 0 || lx === 15 ? 0.7 : 1);
-    const step = ly % 4;
-    let c = step === 0 ? mixc(C[2], [255, 255, 255], 0.25) : step === 3 ? C[0] : C[1];
-    if (n2(x, y, 231) > 0.94) c = mul(c, 0.9);
+    if (side) {
+      if (lx === 0 || lx === 15) return coolSh(C[0], 0.68);
+      return lx === 1 ? warmHi(C[2], 0.18) : coolSh(C[1], 0.88);
+    }
+    const step = ly & 3;
+    let c;
+    if (step === 0) c = warmHi(C[2], 0.28); // 계단 코 하이라이트
+    else if (step === 1) c = mixc(C[1], C[2], 0.35);
+    else if (step === 2) c = C[1];
+    else c = coolSh(C[0], 0.74); // 디딤단 아래 차가운 그림자
+    // 가운데가 닳은 흔적
+    if (lx >= 5 && lx <= 10 && step === 1) c = warmHi(c, 0.08);
+    if (lx === 2 || lx === 13) c = coolSh(c, 0.8);
+    if (n2(x, y, 231) > 0.93) c = coolSh(c, 0.88);
     return c;
   }
 
@@ -800,8 +979,10 @@
     const P = m.pal(tx, ty);
     if (tt === T.LAVA) {
       const k = (Math.sin(t * 2 + tx * 1.7 + ty) + 1) / 2;
-      g.fillStyle = 'rgba(255,220,120,' + (0.12 + k * 0.18).toFixed(2) + ')';
+      g.fillStyle = 'rgba(255,220,120,' + (0.14 + k * 0.22).toFixed(2) + ')';
       g.fillRect(sx + ((tx * 5 + (t * 3 | 0)) % 12), sy + ((ty * 7) % 12), 3, 1);
+      g.fillStyle = 'rgba(255,140,40,' + (0.12 + (1 - k) * 0.14).toFixed(2) + ')';
+      g.fillRect(sx + ((tx * 9 + 4) % 13), sy + ((ty * 5 + 6) % 13), 2, 1);
       return;
     }
     g.fillStyle = P.w[2];
@@ -811,6 +992,13 @@
       const y = sy + ((n2(tx, ty, 320 + i) * 13) | 0);
       const w = 2 + ((Math.sin(ph) + 1) * 1.6 | 0);
       if (Math.sin(ph * 0.7) > -0.2) g.fillRect(x, y, w, 1);
+    }
+    if (tt === T.WATER) {
+      const gl = Math.sin(t * 2.4 + n2(tx, ty, 325) * 6.28);
+      if (gl > 0.78) {
+        g.fillStyle = P.w[3];
+        g.fillRect(sx + ((n2(tx, ty, 326) * 13) | 0), sy + ((n2(tx, ty, 327) * 13) | 0), 1, 1);
+      }
     }
   }
 

@@ -113,60 +113,80 @@
     return 0;
   }
 
+  function currentDayPhase() {
+    if (G.npcLife && typeof G.npcLife.dayPhase === 'function') {
+      try { return G.npcLife.dayPhase(); } catch (_) { /* 폴백 */ }
+    }
+    const night = G.story.nightFactor ? G.story.nightFactor() : 0;
+    if (night >= 0.72) return 'night';
+    if (night >= 0.25) return 'evening';
+    const k = ((((S() && S().t) || 0) + 720 * 0.3) % 720 + 720) % 720 / 720;
+    return k < 0.22 ? 'morning' : 'day';
+  }
+
   class TownFestivalDecor extends G.ent.Ent {
     constructor(o) { super(Object.assign({ kind: 'townfest', solid: false, hidden: false, sortBias: 360 }, o)); }
     update(dt, Wd) {
       this.t += dt;
       const p = Wd.player;
       this.near = !!(p && Math.abs(p.x - this.x) < 340 && Math.abs(p.y - this.y) < 240);
-      if (this.near) this.stage = townStage(this.n);
+      if (this.near) {
+        this.stage = townStage(this.n);
+        this.phase = currentDayPhase();
+      }
     }
     draw(g, cx, cy) {
       if (!this.near || !this.stage) return;
       const x = Math.round(this.x - cx), y = Math.round(this.y - cy);
       const col = this.col || '#ffe27a';
       const night = G.story.nightFactor ? G.story.nightFactor() : 0;
-      const pulse = 0.72 + Math.sin(this.t * 3.2) * 0.18;
+      const phase = this.phase || currentDayPhase();
+      const pulse = 0.72 + Math.sin(this.t * (phase === 'night' ? 2.8 : 3.2)) * 0.18;
+      // 시간대별 등불 후광 세기와 색감
+      const haloAlpha = phase === 'night' ? 0.38 : phase === 'evening' ? 0.28 : phase === 'morning' ? 0.13 : Math.max(0.14, night * 0.32);
+      const haloRad = phase === 'night' ? 11 + this.stage * 2.5 : phase === 'evening' ? 9.5 + this.stage * 2 : 7.5 + this.stage * 1.8;
+      const coreCol = phase === 'evening' ? '#ffcf7a' : phase === 'morning' ? '#fff4cf' : '#fffce0';
+      const lampCol = phase === 'evening' ? '#ffb85a' : phase === 'morning' ? '#f4e4a8' : col;
 
-      // 단계 1+: 광장 네 모퉁이에 은은한 축제 등불
+      // 단계 1+: 광장 네 모퉁이에 시간대에 어우러지는 축제 등불
       const pts = [[-56, -42], [56, -42], [-56, 40], [56, 40]];
       for (let i = 0; i < pts.length; i++) {
         const [ox, oy] = pts[i];
         const bob = Math.sin(this.t * 2.1 + i * 1.4) * 1.5;
         const lx = x + ox, ly = y + oy + bob;
-        g.globalAlpha = (night > 0.3 ? 0.32 : 0.16) * pulse;
-        g.fillStyle = col;
-        g.beginPath(); g.arc(lx, ly, 8 + this.stage * 2, 0, Math.PI * 2); g.fill();
-        g.globalAlpha = 0.9;
+        g.globalAlpha = haloAlpha * pulse;
+        g.fillStyle = lampCol;
+        g.beginPath(); g.arc(lx, ly, haloRad, 0, Math.PI * 2); g.fill();
+        g.globalAlpha = phase === 'night' ? 0.96 : 0.88;
         g.fillStyle = '#3e2c1e'; g.fillRect(lx - 1, ly - 5, 2, 2);
-        g.fillStyle = col; g.fillRect(lx - 2, ly - 3, 4, 5);
-        g.fillStyle = '#fffce0'; g.fillRect(lx - 1, ly - 2, 2, 3);
+        g.fillStyle = lampCol; g.fillRect(lx - 2, ly - 3, 4, 5);
+        g.fillStyle = coreCol; g.fillRect(lx - 1, ly - 2, 2, 3);
       }
-      // 단계 2+: 등불 사이 축제 깃줄과 흩날리는 꽃잎/빛가루
+      // 단계 2+: 등불 사이 축제 깃줄과 흩날리는 꽃잎·빛가루 (아침엔 맑은 햇빛, 밤엔 은은한 불빛)
       if (this.stage >= 2) {
-        g.globalAlpha = 0.5;
-        g.strokeStyle = col; g.lineWidth = 1;
+        g.globalAlpha = phase === 'night' ? 0.38 : phase === 'evening' ? 0.56 : 0.5;
+        g.strokeStyle = lampCol; g.lineWidth = 1;
         g.beginPath(); g.moveTo(x - 56, y - 44); g.quadraticCurveTo(x, y - 28, x + 56, y - 44); g.stroke();
         const flags = 7;
         for (let i = 1; i < flags; i++) {
           const t = i / flags;
           const fx = x - 56 + 112 * t;
           const fy = y - 44 + 4 * t * (1 - t) * 16;
-          g.fillStyle = (i & 1) ? col : '#fff5d8';
+          g.fillStyle = (i & 1) ? lampCol : (phase === 'evening' ? '#ffe0bc' : '#fff5d8');
           g.fillRect(Math.round(fx - 1), Math.round(fy), 3, 3);
         }
       }
       // 단계 3: 광장 중앙 온기의 고리 및 축제 꽃잎
       if (this.stage >= 3) {
-        g.globalAlpha = 0.14 * pulse;
-        g.strokeStyle = col; g.lineWidth = 1.5;
+        g.globalAlpha = (phase === 'night' ? 0.2 : phase === 'evening' ? 0.16 : 0.12) * pulse;
+        g.strokeStyle = lampCol; g.lineWidth = 1.5;
         g.beginPath(); g.ellipse(x, y, 36 + Math.sin(this.t * 1.5) * 3, 24 + Math.sin(this.t * 1.5) * 2, 0, 0, Math.PI * 2); g.stroke();
         for (let i = 0; i < 6; i++) {
-          const a = this.t * 0.55 + i * 1.047;
+          const a = this.t * (phase === 'morning' ? 0.45 : 0.55) + i * 1.047;
           const px2 = x + Math.cos(a) * 44;
           const py2 = y + Math.sin(a) * 28 - Math.abs(Math.sin(this.t * 1.8 + i)) * 6;
-          g.globalAlpha = 0.65;
-          g.fillStyle = (i & 1) ? col : '#ffffff';
+          g.globalAlpha = phase === 'night' ? 0.8 : 0.6;
+          g.fillStyle = (i & 1) ? lampCol : coreCol;
           g.fillRect(Math.round(px2), Math.round(py2), 2, 1);
         }
       }
@@ -184,8 +204,15 @@
       const E = this.E, inside = p.x > E.x0 * TS - 80 && p.x < E.x1 * TS + 80 && p.y > E.y0 * TS - 80 && p.y < E.y1 * TS + 80;
       if (!inside) { this.parts.length = 0; return; }
       const A = this.A;
+      const phase = currentDayPhase();
       const boost = townStage(this.n || '') * 2;
-      while (this.parts.length < A.n + boost) this.parts.push({ x: p.x + (Math.random() - 0.5) * 460, y: p.y + (Math.random() - 0.5) * 280, ph: Math.random() * 6, v: 0.5 + Math.random() });
+      const phaseMul = A.kind === 'firefly' ? (phase === 'night' ? 1.3 : phase === 'evening' ? 0.8 : 0.35)
+        : A.kind === 'gull' ? (phase === 'night' ? 0.2 : phase === 'evening' ? 0.7 : 1)
+        : A.kind === 'wisp' ? (phase === 'morning' || phase === 'evening' ? 1.25 : 0.9)
+        : 1;
+      const targetN = Math.max(1, Math.round((A.n + boost) * phaseMul));
+      while (this.parts.length < targetN) this.parts.push({ x: p.x + (Math.random() - 0.5) * 460, y: p.y + (Math.random() - 0.5) * 280, ph: Math.random() * 6, v: 0.5 + Math.random() });
+      if (this.parts.length > targetN) this.parts.length = targetN;
       const night = G.story.nightFactor ? G.story.nightFactor() : 0;
       for (const q of this.parts) {
         q.ph += dt;
@@ -200,25 +227,33 @@
           case 'leaf': q.y += 16 * q.v * dt; q.x += (10 + Math.sin(q.ph * 2) * 14) * dt; break;
           default: q.y += Math.sin(q.ph) * 2 * dt; break;
         }
-        // 멀어진 알갱이는 반대편 화면 밖에서 다시 들어온다 (예전엔 화면 안 아무 데나 뚝 생겼다)
+        // 멀어진 티끌은 반대편 화면 밖에서 다시 들어온다 (예전엔 화면 안 아무 데나 뚝 생겼다)
         if (Math.abs(q.x - p.x) > 260) { q.x = p.x - Math.sign(q.x - p.x) * 250; q.y = p.y + (Math.random() - 0.5) * 300; }
         else if (Math.abs(q.y - p.y) > 170) { q.y = p.y - Math.sign(q.y - p.y) * 160; q.x = p.x + (Math.random() - 0.5) * 480; }
       }
       this.night = night;
+      this.phase = phase;
     }
     draw(g, cx, cy) {
       const A = this.A;
+      const phase = this.phase || currentDayPhase();
       for (const q of this.parts) {
         const x = Math.round(q.x - cx), y = Math.round(q.y - cy);
         switch (A.kind) {
-          case 'firefly': { if (A.col === '#fff8a8' && this.night < 0.3) break; const a = 0.4 + Math.sin(q.ph * 4) * 0.4; if (a <= 0) break; g.globalAlpha = a; g.fillStyle = A.col; g.fillRect(x, y, 1, 1); g.globalAlpha = a * 0.3; g.fillRect(x - 1, y - 1, 3, 3); g.globalAlpha = 1; break; }
-          case 'gull': { const w = Math.sin(q.ph * 8) > 0 ? 1 : 0; g.fillStyle = '#f4f4f8'; g.fillRect(x - 3, y - w, 3, 1); g.fillRect(x + 1, y - w, 3, 1); g.fillRect(x, y, 1, 1); break; }
-          case 'balloon': { g.fillStyle = ['#ff7ab8', '#ffd84a', '#6ad8ff', '#8ae07a', '#b87aff'][Math.floor(q.v * 5) % 5]; g.beginPath(); g.ellipse(x, y, 3, 4, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillRect(x - 1, y - 2, 1, 1); g.fillStyle = '#8a8a96'; g.fillRect(x, y + 4, 1, 5); break; }
-          case 'smoke': { g.globalAlpha = 0.25; g.fillStyle = A.col; g.beginPath(); g.arc(x, y, 3 + q.v * 2, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; break; }
-          case 'wisp': { g.globalAlpha = 0.08; g.fillStyle = A.col; g.beginPath(); g.ellipse(x, y, 24 * q.v, 6, 0, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; break; }
-          case 'leaf': { g.fillStyle = q.v > 1 ? '#e8783a' : '#c8582a'; g.fillRect(x, y, 2, 1); break; }
-          case 'glint': { if (Math.sin(q.ph * 5) > 0.7) { g.fillStyle = '#ffffff'; g.fillRect(x, y, 1, 1); g.fillRect(x - 1, y, 3, 0.5); } break; }
-          default: { g.globalAlpha = 0.7; g.fillStyle = A.col; g.fillRect(x, y, 1, 1); g.globalAlpha = 1; }
+          case 'firefly': {
+            if (A.col === '#fff8a8' && phase !== 'night' && phase !== 'evening' && this.night < 0.3) break;
+            const mul = phase === 'night' ? 1 : phase === 'evening' ? 0.72 : 0.45;
+            const a = (0.4 + Math.sin(q.ph * 4) * 0.4) * mul; if (a <= 0) break;
+            g.globalAlpha = a; g.fillStyle = A.col; g.fillRect(x, y, 1, 1); g.globalAlpha = a * 0.35; g.fillRect(x - 1, y - 1, 3, 3); g.globalAlpha = 1; break;
+          }
+          case 'gull': { if (phase === 'night') break; const w = Math.sin(q.ph * 8) > 0 ? 1 : 0; g.fillStyle = phase === 'evening' ? '#ffe8d8' : '#f4f4f8'; g.fillRect(x - 3, y - w, 3, 1); g.fillRect(x + 1, y - w, 3, 1); g.fillRect(x, y, 1, 1); break; }
+          case 'balloon': { g.globalAlpha = phase === 'night' ? 0.65 : 1; g.fillStyle = ['#ff7ab8', '#ffd84a', '#6ad8ff', '#8ae07a', '#b87aff'][Math.floor(q.v * 5) % 5]; g.beginPath(); g.ellipse(x, y, 3, 4, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(255,255,255,0.6)'; g.fillRect(x - 1, y - 2, 1, 1); g.fillStyle = '#8a8a96'; g.fillRect(x, y + 4, 1, 5); g.globalAlpha = 1; break; }
+          case 'smoke': { g.globalAlpha = phase === 'morning' ? 0.3 : phase === 'night' ? 0.16 : 0.25; g.fillStyle = A.col; g.beginPath(); g.arc(x, y, 3 + q.v * 2, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; break; }
+          case 'wisp': { g.globalAlpha = phase === 'morning' || phase === 'evening' ? 0.11 : 0.08; g.fillStyle = A.col; g.beginPath(); g.ellipse(x, y, 24 * q.v, 6, 0, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; break; }
+          case 'leaf': { g.globalAlpha = phase === 'night' ? 0.55 : 0.95; g.fillStyle = q.v > 1 ? '#e8783a' : '#c8582a'; g.fillRect(x, y, 2, 1); g.globalAlpha = 1; break; }
+          case 'glint': { if (Math.sin(q.ph * 5) > (phase === 'night' ? 0.55 : 0.7)) { g.fillStyle = phase === 'evening' ? '#ffe8d0' : '#ffffff'; g.fillRect(x, y, 1, 1); g.fillRect(x - 1, y, 3, 0.5); } break; }
+          case 'ember': case 'spark': { g.globalAlpha = phase === 'night' ? 0.92 : phase === 'evening' ? 0.82 : 0.65; g.fillStyle = A.col; g.fillRect(x, y, 1, 1); if (phase === 'night') { g.globalAlpha = 0.28; g.fillRect(x - 1, y - 1, 3, 3); } g.globalAlpha = 1; break; }
+          default: { g.globalAlpha = phase === 'night' ? 0.4 : 0.7; g.fillStyle = A.col; g.fillRect(x, y, 1, 1); g.globalAlpha = 1; }
         }
       }
     }

@@ -220,8 +220,8 @@
   async function launch(c, n) {
     c.lock(true);
     await c.cinema(true);
-    await c.say(n, '여섯 개! 여섯 개가 다 있어! 40년! 봄바! 봄바아아!', { face: 'happy' });
-    await c.say('bomba', '박사님 울지 마! 코에서 기름 나와!', { face: 'happy' });
+    await c.say(n, '여섯 개! 사십 년을 깎고 태워 온 조각들이 지금 다 모였어! 봄바, 이제 점화 준비다!', { face: 'happy' });
+    await c.say('bomba', '박사님, 울 거면 기름 묻은 소매 말고 손수건 쓰라니까!', { face: 'happy' });
     await c.say(n, '아 참! 이거 입어! 40년 동안 만든 건 로켓만이 아니야. [y]별빛 옷[/]! 하늘은 뜨겁고 차갑거든. 둘 다 막는다!', { face: 'happy' });
     await c.getItem('ar_star');
     await c.fade(true, { sec: 1 });
@@ -293,7 +293,7 @@
       await c.say('toria', '…앞머리. 하얀 게 세 가닥이 됐어. 그만해. 그만!', { face: 'cry' });
     }
     c.sfx('rumble'); c.shake(6, 2);
-    await c.say(py1, '점화! 무한호, 발사아아아——!', { face: 'happy' });
+    await c.say(py1, '점화한다! 무한호, 하늘의 문을 열어라!', { face: 'happy' });
     await c.say('bomba', '박사님, 탑승자 명단 불러요! 백광님! 다람쥐! 리라 언니!' + (S().party.includes('rud') ? ' 루드 형!' : '') + ' …박사님은?!', { face: 'shock' });
     await c.say(py1, '나는 여기서 본다! 40년 동안 이 순간을 밑에서 보는 상상만 했거든! 타는 상상은 한 번도 안 했어!', { face: 'happy' });
     await c.fade(true, { sec: 1.5 });

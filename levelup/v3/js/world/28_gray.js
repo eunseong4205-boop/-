@@ -102,7 +102,10 @@
     if (f('d8:boss') && !f('c8_proof')) { await boltProof(c, n); return; }
     if (f('c8_mk7') && !f('c8_done')) { await boltLast(c, n); return; }
     if (f('c8_proof') && !f('c8_mk7')) { await c.say(n, '폐공장. 동쪽. …기다리게 하지 마라. 충분히 기다렸다.', { face: 'closed' }); return; }
-    await c.say(n, ST.lines({ c8: f('c8_done') ? '역류 장치. 부품은 천년성에. 끼우는 건 네 일이다. 나는 도면까지다. …틀리지 마라.' : '광맥. 남쪽 폐허. 기록을 가져와라. 느낌은 연료가 안 된다.', c10: '알록달록의 피로스 녀석, 로켓 연료 배합을 틀렸더군. 고쳐서 보냈다. 녀석이 고맙다는 말은 안 하겠지.' }), { face: 'normal' });
+    await c.say(n, ST.lines({
+      c8: f('c8_done') ? ['역류 장치. 부품은 천년성에. 끼우는 건 네 일이다. 나는 도면까지다. …틀리지 마라.', '오랜만에 화로에 불을 지폈다. 쇠가 울면 생각도 조금은 맑아지지.', '세피아가 요즘 창밖 구름 색을 일지에 적더군. 쓸데없는 기록이지만… 막지 않았다.'] : ['광맥. 남쪽 폐허. 기록을 가져와라. 느낌은 연료가 안 된다.', '말을 아껴라. 공방은 쇠와 숫자만 듣는다.', '아직도 빈손이냐? 폐허 입구엔 등불부터 챙겨 들어가라.'],
+      c10: ['알록달록의 피로스 녀석, 로켓 연료 배합을 틀렸더군. 고쳐서 보냈다. 녀석이 고맙다는 말은 안 하겠지.', '하늘에 닿을 쇠라. 내 평생에 제일 큰 못을 박아 보는군.']
+    }), { face: 'normal' });
   } });
   async function boltFirst(c, n) {
     c.lock(true);
@@ -130,7 +133,7 @@
     await c.say(n, '…가져왔나. 보여 줘.', { face: 'normal' });
     await c.narr('볼트가 은빛 기록판을 한 장씩 넘겼다. 아주 오랫동안. ' + (S().truth.t_chart ? '아스텔의 관측표를 옆에 펼쳤다. ' : '') + (S().truth.t_star ? '' : '') + '공방의 시계 소리만 났다. 멈춘 시계인데도.');
     await c.say(n, '「흡광체는 빛의 총량이 아니라 밀도에 이끌린다. 빛이 한 점에 모일수록 접근이 빨라진다.」', { face: 'closed' });
-    await c.say(n, '……', { face: 'sad' });
+    await c.say(n, '…이 수식은 거짓이 아니야. 400년 전 기록과 내가 세운 탑의 숫자가 정확히 겹친다.', { face: 'sad' });
     await c.say(n, '내 탑은 대륙의 빛을 천휘 한 점에 모아 꽂았다. 은빛 왕국 대광맥의 세 배나 되게.', { face: 'sad' });
     await c.say(n, '그러니까 나는… 내내 흑점에게 가장 밝은 [r]등대[/]를 켜 준 거군.', { face: 'shock' });
     await c.say(n, '…아니다. 기록판 한 장으로는 부족하다. 내 평생의 일을 뒤집으려면 더 큰 증명이 필요하다.', { face: 'angry' });
@@ -158,7 +161,7 @@
       await c.wait(1.2);
       c.filter('bright');
       c.flag('c8_color');
-      await c.say(n, '……', { face: 'shock' });
+      await c.say(n, '…시야 데이터 갱신. 회색이 아닌 파장이 들어왔다.', { face: 'shock' });
       await c.say(n, '…초록. 네 옷. 이게 초록. 다람쥐. 갈색. 갈색은… 따뜻하다.', { face: 'shock' });
       await c.say(n, '하늘은… 회색. 역시 회색. 하지만 회색에도 종류가 있다. 이건 비 오기 전 회색. 저건 연기 회색.', { face: 'happy' });
       await c.say(n, '3분 동안 계산했다. 이 감정의 이름을 찾지 못했다. …「예쁘다.」 이게 예쁘다구나.', { face: 'happy' });
@@ -240,7 +243,7 @@
       }); };
       r.ctl.R.onEnter = () => { G.script.run(async (c) => {
         c.lock(true); await c.cinema(true); c.camOn(boss, 3);
-        if (!f('d8:intro')) { c.flag('d8:intro'); await c.say('toria', '찍… 왕좌에 갑옷이 앉아 있어. 속이… 비었어.', { face: 'shock' }); await c.cutin({ who: 'toria', title: '빈 왕', small: '612년 은빛 왕국의 마지막 왕', sub: '칼이 튕긴다 — 흰빛으로 드러내라!', col: '#6a8ab0', face: 'shock', sec: 1.8 }); }
+        if (!f('d8:intro')) { c.flag('d8:intro'); await c.say('toria', '찍… 왕좌에 갑옷이 앉아 있어. 속이… 비었어.', { face: 'shock' }); await c.cutin({ who: 'toria', title: '빈 왕', small: '612년 은빛 왕국의 마지막 왕', sub: '칼이 튕긴다 — 성광으로 드러내라!', col: '#6a8ab0', face: 'shock', sec: 1.8 }); }
         c.camFree(); await c.cinema(false); c.lock(false); boss.start(); await c.battle(boss, { music: 'boss2' });
       }); };
     },

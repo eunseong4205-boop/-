@@ -9,13 +9,19 @@
   const KEY = 'levelup-v3-save';
   const SLOT_KEYS = { 1: 'levelup-v3-slot-1', 2: 'levelup-v3-slot-2', 3: 'levelup-v3-slot-3' };
   const SLOT_LABELS = { auto: '자동 저장', 1: '슬롯 1', 2: '슬롯 2', 3: '슬롯 3' };
+  const IDB_NAME = 'dawn-oath-save-db';
+  const IDB_STORE = 'saves';
+  const WINNAME_PREFIX = '__DAWN_OATH_SAVES__:';
   let lastSafeRaw = null;
   let lastSafeMeta = null;
+  let lastSave = { time: 0, slot: null, area: '', reason: '', ok: false, backend: 'none' };
+  const memFallback = {};
 
   function storageKey(slot) {
     if (slot == null || slot === 'auto' || slot === 0) return KEY;
     return SLOT_KEYS[slot] || KEY;
   }
+  function allKeys() { return [KEY, SLOT_KEYS[1], SLOT_KEYS[2], SLOT_KEYS[3]]; }
   function currentAreaLabel() {
     try {
       const W = G.world, m = W && W.map, p = W && W.player;
@@ -28,14 +34,134 @@
       return m.name || '';
     } catch (_) { return ''; }
   }
+  function isDomNode(val) {
+    if (!val || typeof val !== 'object') return false;
+    if (typeof val.nodeType === 'number' && typeof val.nodeName === 'string') return true;
+    try { if (typeof globalThis.Node === 'function' && val instanceof globalThis.Node) return true; } catch (_) { /* 무시 */ }
+    return false;
+  }
   function safeSerialize(s) {
-    try { return JSON.stringify(s); } catch (_) { return null; }
+    const stack = [];
+    try {
+      return JSON.stringify(s, function (_key, val) {
+        const t = typeof val;
+        if (t === 'function' || t === 'symbol' || t === 'bigint') return undefined;
+        if (t === 'number') return Number.isFinite(val) ? val : 0;
+        if (val && t === 'object') {
+          if (isDomNode(val)) return undefined;
+          if (val === globalThis || (globalThis.window && val === globalThis.window) || (globalThis.document && val === globalThis.document)) return undefined;
+          while (stack.length > 0 && stack[stack.length - 1] !== this) stack.pop();
+          if (stack.indexOf(val) !== -1) return undefined;
+          stack.push(val);
+        }
+        return val;
+      });
+    } catch (_) {
+      try {
+        if (!s || typeof s !== 'object') return null;
+        const minimal = {};
+        for (const k of Object.keys(s)) {
+          const v = s[k], tv = typeof v;
+          if (tv === 'function' || tv === 'symbol' || tv === 'bigint') continue;
+          if (tv === 'number') { minimal[k] = Number.isFinite(v) ? v : 0; continue; }
+          if (v == null || tv !== 'object') { minimal[k] = v; continue; }
+          if (isDomNode(v)) continue;
+          try { JSON.stringify(v); minimal[k] = v; } catch (__) { /* 무시 */ }
+        }
+        return JSON.stringify(minimal);
+      } catch (__) { return null; }
+    }
   }
   function storageOk() {
     try {
       const k = '__lvup_probe__';
       localStorage.setItem(k, '1');
       localStorage.removeItem(k);
+      return true;
+    } catch (_) { return false; }
+  }
+  function isQuotaError(err) {
+    if (!err) return false;
+    return err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED' || err.code === 22 || err.code === 1014;
+  }
+  function hasIdb() {
+    try { return typeof indexedDB !== 'undefined' && !!indexedDB && typeof indexedDB.open === 'function'; } catch (_) { return false; }
+  }
+  function idbOpen() {
+    return new Promise((resolve, reject) => {
+      if (!hasIdb()) { reject(new Error('no-idb')); return; }
+      try {
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error || new Error('idb-open-fail'));
+      } catch (e) { reject(e); }
+    });
+  }
+  function idbPut(key, raw) {
+    if (!hasIdb() || !raw) return Promise.resolve(false);
+    return idbOpen().then((db) => new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(raw, key);
+        tx.oncomplete = () => { try { db.close(); } catch (_) { /* 무시 */ } resolve(true); };
+        tx.onerror = () => { try { db.close(); } catch (_) { /* 무시 */ } resolve(false); };
+      } catch (_) { try { db.close(); } catch (__) { /* 무시 */ } resolve(false); }
+    })).catch(() => false);
+  }
+  function idbDelete(key) {
+    if (!hasIdb()) return Promise.resolve(false);
+    return idbOpen().then((db) => new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).delete(key);
+        tx.oncomplete = () => { try { db.close(); } catch (_) { /* 무시 */ } resolve(true); };
+        tx.onerror = () => { try { db.close(); } catch (_) { /* 무시 */ } resolve(false); };
+      } catch (_) { try { db.close(); } catch (__) { /* 무시 */ } resolve(false); }
+    })).catch(() => false);
+  }
+  function idbGetAll() {
+    if (!hasIdb()) return Promise.resolve({});
+    return idbOpen().then((db) => new Promise((resolve) => {
+      const out = {};
+      try {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const store = tx.objectStore(IDB_STORE);
+        const keys = allKeys();
+        let pending = keys.length;
+        for (const k of keys) {
+          const req = store.get(k);
+          req.onsuccess = () => { if (typeof req.result === 'string' && req.result) out[k] = req.result; if (--pending === 0) { try { db.close(); } catch (_) { /* 무시 */ } resolve(out); } };
+          req.onerror = () => { if (--pending === 0) { try { db.close(); } catch (_) { /* 무시 */ } resolve(out); } };
+        }
+      } catch (_) { try { db.close(); } catch (__) { /* 무시 */ } resolve(out); }
+    })).catch(() => ({}));
+  }
+  function readWinNameMap() {
+    try {
+      const n = typeof globalThis.name === 'string' ? globalThis.name : '';
+      if (!n || !n.startsWith(WINNAME_PREFIX)) return null;
+      const obj = JSON.parse(n.slice(WINNAME_PREFIX.length));
+      return obj && typeof obj === 'object' ? obj : null;
+    } catch (_) { return null; }
+  }
+  function writeWinName(key, raw) {
+    try {
+      if (typeof globalThis.name !== 'string') return false;
+      const cur = globalThis.name;
+      if (cur && !cur.startsWith(WINNAME_PREFIX)) return false;
+      const map = readWinNameMap() || {};
+      if (raw == null) delete map[key];
+      else {
+        if (raw.length > 500000) return false;
+        map[key] = raw;
+      }
+      const next = WINNAME_PREFIX + JSON.stringify(map);
+      if (next.length > 1200000) return false;
+      globalThis.name = next;
       return true;
     } catch (_) { return false; }
   }
@@ -51,10 +177,93 @@
     } catch (_) { return null; }
   }
   function readRaw(key) {
-    try { return localStorage.getItem(key); } catch (_) { return null; }
+    try {
+      const v = localStorage.getItem(key);
+      if (v != null) return v;
+    } catch (_) { /* 폴백 */ }
+    if (memFallback[key]) return memFallback[key];
+    return null;
   }
-  function writeRaw(key, raw) {
-    try { localStorage.setItem(key, raw); return true; } catch (_) { return false; }
+  function compactForQuota(s) {
+    if (!s || typeof s !== 'object') return null;
+    if (Array.isArray(s.log) && s.log.length > 40) {
+      const trimmed = Object.assign({}, s, { log: s.log.slice(0, 40) });
+      s.log = s.log.slice(0, 40);
+      return safeSerialize(trimmed);
+    }
+    return null;
+  }
+  function writeRawWithMeta(key, raw, sourceState) {
+    let payload = raw;
+    let lsOk = false;
+    try {
+      localStorage.setItem(key, payload);
+      lsOk = true;
+      delete memFallback[key];
+    } catch (err) {
+      if (isQuotaError(err) && sourceState) {
+        const compacted = compactForQuota(sourceState);
+        if (compacted) {
+          try {
+            localStorage.setItem(key, compacted);
+            payload = compacted;
+            lsOk = true;
+            delete memFallback[key];
+          } catch (_) { /* 백업 저장소로 진행 */ }
+        }
+      }
+    }
+    if (payload) {
+      idbPut(key, payload);
+      const wnOk = writeWinName(key, payload);
+      if (lsOk) return { ok: true, backend: 'localStorage', raw: payload };
+      memFallback[key] = payload;
+      if (wnOk) return { ok: true, backend: 'windowName', raw: payload };
+      if (hasIdb()) return { ok: true, backend: 'indexedDB', raw: payload };
+      return { ok: true, backend: 'memory', raw: payload };
+    }
+    return { ok: false, backend: 'none', raw: null };
+  }
+  function writeRaw(key, raw, sourceState) {
+    return writeRawWithMeta(key, raw, sourceState).ok;
+  }
+  async function hydrateFromBackup() {
+    let anyLocal = false;
+    for (const k of allKeys()) {
+      try { if (localStorage.getItem(k)) { anyLocal = true; break; } } catch (_) { /* 무시 */ }
+    }
+    if (anyLocal) return false;
+    let restored = false;
+    const idbMap = await idbGetAll();
+    const sources = Object.keys(idbMap).length ? idbMap : (readWinNameMap() || {});
+    for (const k of allKeys()) {
+      const raw = sources[k];
+      if (typeof raw !== 'string' || !raw) continue;
+      if (!hydrate(raw)) continue;
+      try { localStorage.setItem(k, raw); } catch (_) { memFallback[k] = raw; }
+      if (k === KEY && !lastSafeRaw) {
+        const obj = hydrate(raw);
+        if (obj) { lastSafeRaw = raw; lastSafeMeta = { name: obj.name, map: obj.map, saved: obj.saved || 0 }; }
+      }
+      restored = true;
+    }
+    return restored;
+  }
+  function syncPlayerPos(s) {
+    const W = G.world, m = W && W.map, p = W && W.player;
+    if (m && m.id) s.map = m.id;
+    if (p) {
+      if (p.safe && Number.isFinite(p.safe.x) && Number.isFinite(p.safe.y) && p.state !== 'fall' && p.state !== 'jump' && !p.onStairs) {
+        s.x = p.safe.x; s.y = p.safe.y;
+      } else if (Number.isFinite(p.x) && Number.isFinite(p.y)) {
+        s.x = p.x; s.y = p.y;
+      }
+    }
+    if (!Number.isFinite(s.x)) s.x = 0;
+    if (!Number.isFinite(s.y)) s.y = 0;
+  }
+  function lastSaveInfo() {
+    return Object.assign({}, lastSave);
   }
 
   function fresh(name, gender) {
@@ -71,7 +280,7 @@
       flags: {}, quests: {}, log: [], books: {}, truth: {}, abyss: {}, bond: {}, endings: {}, seen: {},
       route: { dawn: 0, order: 0, night: 0 },
       map: null, x: 0, y: 0, respawn: null, waystones: {}, visited: {}, buffs: [],
-      settings: { music: true, sfx: true, vol: 0.7, textSpeed: 2, shake: true, minimap: true, diff: 1 },
+      settings: { music: true, sfx: true, vol: 0.7, textSpeed: 2, shake: true, minimap: true, diff: 1, autosave: true },
     };
   }
 
@@ -210,19 +419,53 @@
     if (!force && G.script && (G.script.busy || G.script.running)) return false;
     const targetSlot = (slot == null || slot === 0) ? 'auto' : slot;
     const key = storageKey(targetSlot);
+    if ((s === G.state || !s.map) && G.world && (G.world.map || G.world.player)) syncPlayerPos(s);
     s.saved = Date.now();
-    s.saveKind = targetSlot === 'auto' ? 'auto' : 'manual';
+    const reason = opts.reason || (targetSlot === 'auto' ? 'auto' : 'manual');
+    s.saveKind = reason === 'quick' ? 'quick' : (targetSlot === 'auto' ? 'auto' : 'manual');
     if (s.worldVer == null && G.ow && G.ow.VER) s.worldVer = G.ow.VER;
     const area = currentAreaLabel();
     if (area) s.savedArea = area;
     const raw = safeSerialize(s);
-    if (!raw || !writeRaw(key, raw)) return false;
-    if (targetSlot === 'auto') {
-      lastSafeRaw = raw;
+    const res = raw ? writeRawWithMeta(key, raw, s) : { ok: false, backend: 'none', raw: null };
+    lastSave = { time: s.saved, slot: targetSlot, area: s.savedArea || '', reason, ok: res.ok, backend: res.backend };
+    if (!res.ok) return false;
+    const isBusy = !!(G.script && (G.script.busy || G.script.running));
+    if (targetSlot === 'auto' && !isBusy) {
+      lastSafeRaw = res.raw;
       lastSafeMeta = { name: s.name, map: s.map, saved: s.saved };
     }
     if (!opts.silent && G.hud && typeof G.hud.flashSave === 'function') {
-      G.hud.flashSave(targetSlot === 'auto' ? (opts.label || '자동 저장됨') : (SLOT_LABELS[targetSlot] + ' 저장됨'));
+      const lbl = opts.label || (reason === 'quick' ? '빠른 저장 완료' : (targetSlot === 'auto' ? '자동 저장됨' : (SLOT_LABELS[targetSlot] + ' 저장됨')));
+      G.hud.flashSave(lbl, { slot: targetSlot, reason });
+    }
+    return true;
+  }
+  /** 언제든 즉시 저장: 대화 · 이벤트 · 전투(script.running/busy) 여부와 무관하게 현재 상태와 안전 좌표를 기록한다 */
+  function saveNow(s, slot, opts) {
+    opts = opts || {};
+    if (!s || !(s.map || (G.world && G.world.map))) return false;
+    const targetSlot = (slot == null || slot === 0) ? 'auto' : slot;
+    const key = storageKey(targetSlot);
+    if ((s === G.state || !s.map) && G.world && (G.world.map || G.world.player)) syncPlayerPos(s);
+    s.saved = Date.now();
+    const reason = opts.reason || (targetSlot === 'auto' ? 'manual' : 'manual');
+    s.saveKind = reason === 'quick' ? 'quick' : (targetSlot === 'auto' ? 'auto' : 'manual');
+    if (s.worldVer == null && G.ow && G.ow.VER) s.worldVer = G.ow.VER;
+    const area = currentAreaLabel();
+    if (area) s.savedArea = area;
+    const raw = safeSerialize(s);
+    const res = raw ? writeRawWithMeta(key, raw, s) : { ok: false, backend: 'none', raw: null };
+    lastSave = { time: s.saved, slot: targetSlot, area: s.savedArea || '', reason, ok: res.ok, backend: res.backend };
+    if (!res.ok) return false;
+    const isBusy = !!(G.script && (G.script.busy || G.script.running));
+    if (targetSlot === 'auto' && !isBusy) {
+      lastSafeRaw = res.raw;
+      lastSafeMeta = { name: s.name, map: s.map, saved: s.saved };
+    }
+    if (!opts.silent && G.hud && typeof G.hud.flashSave === 'function') {
+      const lbl = opts.label || (reason === 'quick' ? '빠른 저장 완료' : (SLOT_LABELS[targetSlot] + ' 저장 완료'));
+      G.hud.flashSave(lbl, { slot: targetSlot, reason });
     }
     return true;
   }
@@ -231,7 +474,7 @@
     const GM = G.game, W = G.world;
     if (!s || !GM || GM.scene !== 'play' || !W || !W.map) return false;
     const p = W.player;
-    if (p && p.safe && p.state !== 'fall' && p.state !== 'jump' && !p.onStairs) {
+    if (p && p.safe && Number.isFinite(p.safe.x) && Number.isFinite(p.safe.y) && p.state !== 'fall' && p.state !== 'jump' && !p.onStairs) {
       s.x = p.safe.x; s.y = p.safe.y; s.map = W.map.id;
     } else if (!s.map && W.map.id) {
       s.map = W.map.id;
@@ -244,13 +487,21 @@
           obj.saved = Date.now();
           obj.saveKind = 'auto';
           const out = safeSerialize(obj);
-          if (out) return writeRaw(KEY, out);
-        } catch (_) { return writeRaw(KEY, lastSafeRaw); }
+          if (out) {
+            const res = writeRawWithMeta(KEY, out, obj);
+            lastSave = { time: obj.saved, slot: 'auto', area: obj.savedArea || '', reason: 'exit', ok: res.ok, backend: res.backend };
+            return res.ok;
+          }
+        } catch (_) {
+          const res = writeRawWithMeta(KEY, lastSafeRaw, null);
+          lastSave = { time: Date.now(), slot: 'auto', area: s.savedArea || '', reason: 'exit', ok: res.ok, backend: res.backend };
+          return res.ok;
+        }
       }
-      if (s.map) return save(s, true, 'auto', { silent: true });
+      if (s.map) return save(s, true, 'auto', { silent: true, reason: 'exit' });
       return false;
     }
-    return save(s, true, 'auto', { silent: true });
+    return save(s, true, 'auto', { silent: true, reason: 'exit' });
   }
   function load(slot) {
     if (slot != null) return hydrate(readRaw(storageKey(slot)));
@@ -279,7 +530,11 @@
   }
   function deleteSlot(slot) {
     try {
-      localStorage.removeItem(storageKey(slot));
+      const k = storageKey(slot);
+      localStorage.removeItem(k);
+      delete memFallback[k];
+      idbDelete(k);
+      writeWinName(k, null);
       if (slot == null || slot === 'auto' || slot === 0) { lastSafeRaw = null; lastSafeMeta = null; }
       return true;
     } catch (_) { return false; }
@@ -295,13 +550,23 @@
     parsed.saved = Date.now();
     parsed.saveKind = 'import';
     const out = safeSerialize(parsed);
-    if (!out || !writeRaw(KEY, out)) return null;
-    lastSafeRaw = out;
+    const res = out ? writeRawWithMeta(KEY, out, parsed) : { ok: false, backend: 'none', raw: null };
+    if (!res.ok) return null;
+    lastSave = { time: parsed.saved, slot: 'auto', area: parsed.savedArea || '', reason: 'import', ok: true, backend: res.backend };
+    lastSafeRaw = res.raw;
     lastSafeMeta = { name: parsed.name, map: parsed.map, saved: parsed.saved };
     return parsed;
   }
-  function clear() { try { localStorage.removeItem(KEY); lastSafeRaw = null; lastSafeMeta = null; } catch (_) { /* 무시 */ } }
+  function clear() {
+    try {
+      localStorage.removeItem(KEY);
+      delete memFallback[KEY];
+      idbDelete(KEY);
+      writeWinName(KEY, null);
+      lastSafeRaw = null; lastSafeMeta = null;
+    } catch (_) { /* 무시 */ }
+  }
 
-  G.st = { fresh, derive, has, give, take, autoEquip, learnSpell, gainExp, save, saveOnExit, captureSafe, load, latestSave, listSlots, deleteSlot, exportJson, importJson, storageOk, clear, serialize, VERSION, KEY, SLOT_KEYS };
+  G.st = { fresh, derive, has, give, take, autoEquip, learnSpell, gainExp, save, saveNow, saveOnExit, captureSafe, load, latestSave, listSlots, deleteSlot, exportJson, importJson, hydrateFromBackup, lastSaveInfo, safeSerialize, storageOk, clear, serialize, VERSION, KEY, SLOT_KEYS };
   G.state = fresh();
 })();

@@ -47,7 +47,7 @@
     // ── 비워 둘 곳: 이야기 건물 · 문 앞 · 순간이동 · 사람 · 씨앗 · 표시해 둔 곳
     const res = new Uint8Array(W * H);
     const mark = (x, y, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (m.inb(x + dx, y + dy)) res[I(x + dx, y + dy)] = 1; };
-    for (const b of m.buildings) { for (let y = b.y - 1; y <= b.y + b.h; y++) for (let x = b.x - 1; x <= b.x + b.w; x++) if (m.inb(x, y)) res[I(x, y)] = 1; if (b.doorX != null) for (let y = b.doorY; y < b.doorY + 3; y++) mark(b.doorX, y, 0); }
+    for (const b of m.buildings) { for (let y = b.y - 1; y <= b.y + b.h; y++) for (let x = b.x - 1; x <= b.x + b.w; x++) if (m.inb(x, y)) res[I(x, y)] = 1; if (b.doorX != null) { mark(b.doorX, b.doorY, 1); for (let y = b.doorY + 1; y < b.doorY + 3; y++) mark(b.doorX, y, 0); } }
     for (const wp of m.warps) for (let x = wp.x; x < wp.x + (wp.w || 1); x++) mark(x, wp.y, 2);
     for (const sp of ST.people.world || []) if (typeof sp.x === 'number') mark(sp.x, sp.y, 1);
     for (const sd of ST.seeds) if (sd.map === 'world') mark(sd.x, sd.y, 1);
@@ -156,8 +156,23 @@
       homes.push({ id, n, tx: x0, ty: y0, w, h, door: [dx, dy] });
       for (let yy = y0 - 1; yy <= y0 + h - 1; yy++) for (let xx = x0 - 1; xx <= x0 + w; xx++) if (m.inb(xx, yy)) res[I(xx, yy)] = 1;
     }
-    // ── 5) 가로등 · 가로수 · 화분 · 의자: 골목 남쪽 가, 큰길 양쪽
-    const place = (x, y, o) => { if (free(x, y) && !street[I(x, y - 1)] || free(x, y)) { if (!free(x, y)) return false; m.obj[I(x, y)] = o; res[I(x, y)] = 1; return true; } return false; };
+    // ── 5) 가로등 · 가로수 · 화분 · 의자: 골목 남쪽 가, 큰길 양쪽 (도로 및 건물 문 앞 반경 1칸 회피)
+    const nearDoor = (x, y) => {
+      for (const b of m.buildings) {
+        if (b.doorX == null || b.doorY == null || b.door === false) continue;
+        if (b.id === 'sec_green' || b.to === 'sec_green') continue;
+        if (Math.abs(x - b.doorX) <= 1 && Math.abs(y - b.doorY) <= 1) return true;
+      }
+      for (const hm of homes) {
+        if (!hm.door) continue;
+        if (Math.abs(x - hm.door[0]) <= 1 && Math.abs(y - hm.door[1]) <= 1) return true;
+      }
+      return false;
+    };
+    const place = (x, y, o) => {
+      if (!free(x, y) || OW.roadTiles[I(x, y)] || nearDoor(x, y)) return false;
+      m.obj[I(x, y)] = o; res[I(x, y)] = 1; return true;
+    };
     const lampAt = (x, y) => { if (place(x, y, O.LAMP)) m.lights.push({ x: x * TS + 8, y: y * TS + 2, r: 50, warm: 'rgba(255,210,120,0.18)' }); };
     for (const L of lanes) {
       for (let x = L.x0 + 2; x < L.x1; x += ri(7, 9)) lampAt(x, L.y + 2);
@@ -225,6 +240,7 @@
       if (!m.inb(x, y)) return;
       const i = I(x, y);
       if (street[i] || OW.roadTiles[i]) { gateSide.push([x, y, hz]); return; }
+      if (nearDoor(x, y)) return;
       if (free(x, y) || (ok(x, y) && NATOBJ.has(m.obj[i]) && !res[i])) { m.obj[i] = wallO(hz); }
     };
     for (let x = E.x0; x <= E.x1; x++) { edge(x, E.y0, true); edge(x, E.y1, true); }

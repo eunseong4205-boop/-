@@ -35,38 +35,54 @@
       (L.acc || []).slice().sort().join('+'), L.beard ? 'b' : '', L.glasses ? 'gl' : '', L.cape ? 'cp' + hslB(L.cape) : '', L.mask ? 'mask' : '', L.hat === 'helm' && L.plume ? 'pl' + hslB(L.plume) : ''].join('|');
   }
 
-  /* ═════════ 고를 것들 ═════════ */
-  const HAIR = ['#1e1410', '#3a2416', '#5a3a22', '#7a4e2a', '#a0662e', '#c8904a', '#e0b870', '#f0dca8', '#2a2a3a', '#3a2a5a', '#6a4a9a', '#2a4a7a', '#4a7ab8', '#2a6a5a', '#5a9a5a', '#8a2a2a', '#c8402a', '#e8784a', '#d85a8a', '#f0a0c0', '#9a9496', '#5a5660'];
-  const HAIR_OLD = ['#e8e4dc', '#c8c4c0', '#9a9496', '#d8d0c0', '#b8b0a8', '#f0ece4', '#8a8480', '#c8c0d0'];
-  const CLOTH = ['#c84a3a', '#e8784a', '#e8b84a', '#c8c848', '#7ab84a', '#3a9a5a', '#3a9aa0', '#3a7ac8', '#4a5ab8', '#7a5ac8', '#a85aa8', '#c85a8a', '#8a5a3a', '#6a7a4a', '#5a6a8a', '#e8e0d0', '#9aa0a8', '#4a4a58', '#2a3a4a', '#a8c8e8', '#f0c8d8', '#c8e8b8', '#d8a060', '#6a3a5a'];
+  /* ═════════ 고를 것들 (탁한 색 배제 · 지역별 조화 팔레트 확장) ═════════ */
+  const HAIR = [
+    '#221614', '#3d261a', '#5d3924', '#7e4d2a', '#a86730', '#cb8f46', '#e4bc72', '#f2dfa8',
+    '#252c44', '#3e2c64', '#6d4ca4', '#2a4c84', '#4e80c2', '#266e60', '#58a062', '#8c2832',
+    '#ca4430', '#ea7b4c', '#d85c8e', '#f2a4c4', '#786e8e', '#a698bc', '#3e5468', '#b85046',
+  ];
+  const HAIR_OLD = ['#ece8e0', '#d2ced0', '#b8b4c4', '#ded6c6', '#c6c0ce', '#f2eee8', '#a6a4b4', '#d0c8dc', '#e2dcd4'];
+  const CLOTH = [
+    '#cc4c3c', '#ec7c48', '#ecb846', '#c8c444', '#72b646', '#329a5c', '#2e9ca4', '#3678ca',
+    '#4a5cc4', '#7858cc', '#ac58ae', '#cc588c', '#9c5a38', '#5e8854', '#4e6ea0', '#ece6da',
+    '#b84858', '#d48c44', '#3e8074', '#864468', '#9ec8ec', '#f4c8dc', '#c2e6b4', '#e0a264',
+    '#663e6c', '#2f5878', '#a63e38', '#5498b8',
+  ];
   const REG = {
-    green: ['#5a9a4a', '#7ab84a', '#3a7a3a', '#8a9a4a', '#a8c870', '#6a8a5a', '#c8b070', '#8a6a3a', '#4a8a6a', '#b8d88a'],
-    red: ['#c84a3a', '#a83a2a', '#e8784a', '#8a3a2a', '#d8a060', '#6a3a2a', '#e85a4a', '#b8603a', '#d8784a', '#f0a070'],
-    blue: ['#3a7ac8', '#2a5a9a', '#3a9aa0', '#6aa8d8', '#2a3a6a', '#e8eef8', '#4a8ab0', '#1a6a8a', '#8ac8e8', '#5a7aa8'],
-    yellow: ['#e8b84a', '#d89a2a', '#c8783a', '#e8d08a', '#a87a3a', '#e8a060', '#c8a040', '#f0c870', '#b8903a', '#d8c070'],
-    purple: ['#7a5ac8', '#5a3a8a', '#a87ad8', '#8a4a9a', '#c8a0e0', '#4a3a6a', '#b85aa8', '#6a5a9a', '#9a6ab8', '#d8b8f0'],
-    rainbow: ['#ff7a7a', '#ffb84a', '#e8e05a', '#6ae07a', '#5ab8ff', '#b87aff', '#ff8ad0', '#7ae8d8', '#ffa8a8', '#a8ffa8'],
-    white: ['#e8eef8', '#c8d8e8', '#a8c0d8', '#d8e0e8', '#b8c8d8', '#8aa0b8', '#f0f0f4', '#c0c8d0', '#9ab8d8', '#e0e8f8'],
-    gray: ['#7a7a84', '#5a5a64', '#9a9aa4', '#6a6a70', '#8a8a90', '#4a4a54', '#a8a8b0', '#707078', '#8a8478', '#6a7078'],
-    black: ['#3a3450', '#2a2438', '#4a3a6a', '#5a4a7a', '#2a2a40', '#3a2a4a', '#4a4058', '#6a5a8a', '#3a3a5a', '#5a3a5a'],
-    colorful: ['#ff8a5a', '#5ae8a8', '#5a5ae8', '#ffd84a', '#e85ad8', '#5ac8e8', '#a8e85a', '#ff5a7a', '#ffa83a', '#7a5aff'],
-    mist: ['#6a8a8a', '#4a6a6a', '#8aa8a0', '#5a7a7a', '#a8c0b8', '#3a5a5a', '#7a9a90', '#9ab8b0', '#5a8a80', '#b8d0c8'],
-    amber: ['#c8783a', '#a85a2a', '#e89a4a', '#8a4a2a', '#d8a860', '#b86a3a', '#e8c070', '#7a3a1a', '#d88a3a', '#f0b060'],
+    green: ['#4e9e4a', '#76bc46', '#327c44', '#8ea842', '#a8ce70', '#4a8e6e', '#d2b668', '#9e723a', '#3e9278', '#bae088', '#68b058', '#c8d67c', '#2c6848', '#e0ca80'],
+    red: ['#ce4838', '#ac382c', '#ee7c44', '#92342c', '#de9c5a', '#7c362c', '#ee5c4c', '#c46238', '#e47240', '#f4a270', '#b62e3e', '#d85848', '#f08a4c', '#9e442c'],
+    blue: ['#3278ca', '#26569e', '#2e9ca4', '#66ace0', '#263c72', '#eaf0fc', '#428ec0', '#1e6e94', '#88cce8', '#527eb4', '#3c62b8', '#60b8c8', '#224c84', '#b6dcfa'],
+    yellow: ['#ecb844', '#dc9828', '#d07a38', '#eed288', '#b47a32', '#ee9e58', '#d0a23c', '#f4cc6c', '#c09036', '#e0c26c', '#e6a62c', '#f0d898', '#c8702e', '#d8b448'],
+    purple: ['#7858cc', '#583890', '#aa78de', '#8e489e', '#cea2e4', '#4a3874', '#be58ac', '#685aa2', '#9e6ac0', '#dcbef4', '#6a44b2', '#b668d2', '#82468a', '#9880dc'],
+    rainbow: ['#ff7a7a', '#ffb84a', '#e8dc56', '#62e078', '#56b8ff', '#b87aff', '#ff86d2', '#70e8d8', '#ffa8a0', '#a4f8a4', '#ff9860', '#7ad0ff', '#d68eff', '#ffdc70'],
+    white: ['#ecf2fc', '#cadbec', '#a4c2de', '#dce6f2', '#bccce0', '#8aa6c4', '#f4f4fa', '#c2cedc', '#96b8dc', '#e2eaf8', '#d0d8f0', '#b4d0ec', '#eef6ff', '#a8b8d6'],
+    gray: ['#768098', '#545e74', '#9aa4b8', '#626c82', '#8490a8', '#485064', '#acb4c6', '#6e788e', '#8888a2', '#5e6e84', '#98a0b2', '#747892'],
+    black: ['#3a3258', '#2a2240', '#4c3872', '#5c4a86', '#282648', '#3c2852', '#4a3e66', '#6c5694', '#383662', '#5e3866', '#462a5c', '#30345a'],
+    colorful: ['#ff8652', '#50e8a8', '#5a62ee', '#ffd846', '#ea58d6', '#54c8ee', '#a4e852', '#ff5678', '#ffa636', '#7a58ff', '#ff70a8', '#42d8c8', '#c668ff', '#ffba5a'],
+    mist: ['#5c9292', '#3e7274', '#82b2ac', '#4c8084', '#a4c8c0', '#346266', '#6ca49e', '#94beb8', '#4e9288', '#b8d6ce', '#7298a8', '#58829a'],
+    amber: ['#ce7836', '#ac5828', '#ee9a46', '#8e4826', '#dea85c', '#bc6836', '#ecc06c', '#7e381e', '#dc8836', '#f4b05c', '#c66c2a', '#e4923e', '#d6b064', '#9e542a'],
   };
-  const BOT = ['#3a3a44', '#4a3a2a', '#2a3a5a', '#5a4a3a', '#3a4a3a', '#4a2a3a', '#2a2a32', '#6a5a44', '#3a2a4a', '#5a5a64', '#7a6a4a', '#2a4a4a', '#5a3a2a', '#3a3a5a'];
-  const TRIM = ['#e8d8a8', '#f0e0b0', '#e8c860', '#c8c8d0', '#ffa87a', '#8ac8ff', '#b8f0a8', '#f0a8c8', '#ffffff', '#2a2a32', '#c8783a', '#b87aff'];
-  const EYE = ['#4a7ad8', '#3aa86a', '#a86a3a', '#8a4ac8', '#c84a5a', '#3a8aa8', '#6a6a7a', '#d8a030', '#5a3a2a', '#2a5a9a'];
+  const BOT = ['#383c54', '#4e382e', '#263a62', '#5c483a', '#325042', '#522c46', '#26283a', '#6c543e', '#382a54', '#4e5c72', '#786246', '#265054', '#58382c', '#343a62', '#46345c', '#304868'];
+  const BOOTS = ['#4a2e22', '#5c3a26', '#322634', '#68422c', '#2a364e', '#4e3628', '#3c2a2e', '#5a4434'];
+  const TRIM = ['#eedca8', '#f4e4b4', '#ecc85a', '#d0d4e2', '#ffa878', '#86ccff', '#b4f2a4', '#f4a8cc', '#fffaf0', '#e09c5a', '#cc7a3c', '#bc7eff', '#f2d282', '#9ee6d8'];
+  const EYE = ['#4a7ad8', '#3aa86a', '#b26836', '#8a4ac8', '#ce485a', '#3090b2', '#5e76a2', '#dca22e', '#684028', '#265ea4', '#4ab8c8', '#c86a8c'];
   const SKINS = ['light', 'fair', 'tan', 'light', 'brown', 'fair', 'deep', 'light'];
-  // 갑옷 빛: 강철 · 무쇠 · 청동 · 금 · 푸른 강철 · 녹청 · 붉은 칠 · 검은 칠 · 흰 법랑 · 보랏빛 · 초록 칠 — 멀리서도 갈리게
-  const METAL = ['#9aa0b0', '#4a4a58', '#b07a40', '#d0a840', '#4a6aa8', '#4a9a8a', '#a84a4a', '#3a3048', '#d8dce8', '#7a5aa8', '#4a7a4a', '#c8c8d0'];
-  const PLUME = ['#e83a3a', '#3a7ae8', '#f4f4f0', '#e8c040', '#3aa85a', '#a85ad8', '#f08ab0', '#2a2a32', '#e87a2a', '#5ad8d8'];
-  const CAPE = ['#7a2a3a', '#2a3a7a', '#2a5a3a', '#5a2a6a', '#8a6a2a', '#3a3a3a', '#a83a2a', '#2a6a7a', '#6a3a2a', '#4a4a7a', '#c8a040', '#e8e0d0'];
-  const PALE = ['#e8eef8', '#f0e8e0', '#e0e8f0', '#e8e0f0', '#f4f4f0', '#d8e0e8'];
-  const STRAW = ['#e8c878', '#d8b060', '#f0d890', '#c8a050', '#e0c090'];
+  // 갑옷 빛: 강철 · 무쇠 · 청동 · 금 · 푸른 강철 · 녹청 · 붉은 칠 · 남흑 철 · 흰 법랑 · 보랏빛 · 초록 칠 · 은빛
+  const METAL = ['#9ca4b8', '#464a5e', '#b87c3e', '#d8ae3e', '#446cb0', '#429e8e', '#b0444a', '#382f4e', '#dce2f0', '#7c58b0', '#488250', '#ccd2de', '#6488b8', '#c89854'];
+  const PLUME = ['#ee3a42', '#367aee', '#f6f6f2', '#ecc23e', '#36ae5e', '#aa58de', '#f486b4', '#2e2a42', '#ee7a28', '#52dcda', '#ff5a78', '#6a96ff'];
+  const CAPE = ['#82283e', '#263c82', '#266040', '#5e2872', '#966c28', '#34364e', '#b2382c', '#226c82', '#703a28', '#4a4c84', '#cea43c', '#ece4d4', '#4e326e', '#285a76'];
+  const PALE = ['#ecf2fc', '#f4ece2', '#e2eaf6', '#ece4f4', '#f8f8f4', '#dae4f0', '#e6f0f2'];
+  const STRAW = ['#ecc874', '#dcb25c', '#f4dc8e', '#cca04c', '#e6c286', '#f0d07a'];
+  const GEMS = ['#6ae07a', '#5ab8ff', '#ff5a7a', '#ffd84a', '#b87aff', '#ffffff', '#52e0d4', '#ff9852', '#f486c2'];
+  const FLOWERS = ['#ff8ad0', '#ffd84a', '#fffaf0', '#ff7a5a', '#86d0ff', '#c896ff', '#ff9ca0', '#a8f0c0'];
+  const RIBBONS = ['#ff6a98', '#ffd84a', '#6ab8ff', '#ff7a52', '#b87aff', '#52d8a8', '#fff4e4', '#e84a5a'];
   const STY = {
-    boy: ['short', 'messy', 'spiky', 'slick', 'neat', 'side', 'buzz', 'wavy', 'parted', 'curly', 'shaggy', 'swept'], girl: ['long', 'bob', 'twin', 'pony', 'bun', 'braid', 'hime', 'wavy', 'side', 'parted', 'curly', 'swept'],
-    boyc: ['short', 'messy', 'spiky', 'buzz', 'side', 'curly'], girlc: ['twin', 'bob', 'pony', 'braid', 'short', 'curly'],
-    boyo: ['bald', 'short', 'side', 'slick', 'buzz', 'parted'], girlo: ['bun', 'bob', 'short', 'braid', 'long', 'curly'],
+    boy: ['short', 'messy', 'spiky', 'slick', 'neat', 'side', 'buzz', 'wavy', 'parted', 'curly', 'shaggy', 'swept'],
+    girl: ['long', 'bob', 'twin', 'pony', 'bun', 'braid', 'hime', 'wavy', 'side', 'parted', 'curly', 'swept'],
+    boyc: ['short', 'messy', 'spiky', 'buzz', 'side', 'curly', 'swept'],
+    girlc: ['twin', 'bob', 'pony', 'braid', 'short', 'curly', 'wavy'],
+    boyo: ['bald', 'short', 'side', 'slick', 'buzz', 'parted', 'neat'],
+    girlo: ['bun', 'bob', 'short', 'braid', 'long', 'curly', 'wavy'],
   };
   /** 얼굴 생김새(눈매 · 얼굴형 · 주근깨 · 점): 지문에는 넣지 않고 사람마다 이름으로 정한다 — 머리 · 옷이 손수 정한 그대로인 사람도 얼굴은 저마다 다르게 */
   const EYES = { boy: ['round', 'round', 'sharp', 'narrow', 'droopy', 'cat', 'sleepy'], girl: ['round', 'round', 'droopy', 'cat', 'sharp', 'sleepy'], old: ['round', 'sleepy', 'narrow', 'droopy', 'sharp'] };
@@ -106,21 +122,31 @@
     else if (L.hat === 'veil') { L.tc = pick(r, PALE); L.hatC = L.tc; L.bc = pick(r, PALE); }
     else { L.tc = cloth(); if (L.cape) L.cape = pick(r, CAPE); }
     L.trim = pick(r, TRIM);
-    if (L.hat !== 'veil') L.bc = pick(r, BOT);
+    if (L.hat !== 'veil') { L.bc = pick(r, BOT); L.boots = pick(r, BOOTS); }
     if (L.hat === 'straw') L.hatC = pick(r, STRAW);
     else if (L.hat && !['helm', 'veil', 'crown'].includes(L.hat)) L.hatC = cloth();
     else if (L.hat === 'helm' && L.top !== 'armor') L.hatC = pick(r, ['#e8c048', '#c8783a', '#9a9ab8', '#5a8a5a', '#c84a3a', '#4a7ab8']);
-    if (L.hat === 'helm') L.plume = r() < 0.65 ? pick(r, PLUME) : null;   // 투구 꼭대기 깃털
-    // 장신구: 들고 있는 물건(책 · 지팡이 · 류트 · 화살통 · 칼 · 어깨받이)은 두고, 꾸밈 하나를 고른다
+    if (L.hat === 'helm') L.plume = r() < 0.68 ? pick(r, PLUME) : null;   // 투구 꼭대기 깃털
+    if (['pony', 'twin', 'braid', 'bun'].includes(L.hair) && !L.ribbon && r() < 0.72) L.ribbon = pick(r, RIBBONS);
+    if (age !== 'old' && mode !== 'colors' && L.ahoge == null && r() < 0.14) L.ahoge = true;
+    // 장신구: 들고 있는 물건(책 · 지팡이 · 류트 · 화살통 · 칼 · 어깨받이)은 두고, 조화로운 꾸밈 1~2종을 고른다
     const keep = (L.acc || []).filter((a) => KEEP_ACC.includes(a));
-    // 꾸밈: 투구 · 두건 · 수녀 두건을 쓴 사람은 머리 꾸밈(꽃 · 귀걸이) 없이, 꽃 머리핀은 여자 · 아이만 (예전엔 투구 위 · 짧은 머리 남자에게 「+」처럼 떠 있었다)
+    // 꾸밈: 투구 · 두건 · 수녀 두건을 쓴 사람은 머리 꾸밈(꽃 · 귀걸이) 없이, 꽃 머리핀은 여자 · 아이만
     const covered = L.hat === 'helm' || L.hat === 'hood' || L.hat === 'veil';
     const decos = DECO.filter((d) => !(covered && (d === 'flower' || d === 'earring')) && !(d === 'flower' && g !== 'girl' && age !== 'child'));
-    const deco = r() < 0.45 ? pick(r, decos) : null;
-    L.acc = deco ? keep.concat([deco]) : keep;
-    if (deco === 'scarf') L.scarfC = cloth();
-    if (deco === 'necklace') L.gem = pick(r, ['#6ae07a', '#5ab8ff', '#ff5a7a', '#ffd84a', '#b87aff', '#ffffff']);
-    if (deco === 'flower') L.flowerC = pick(r, ['#ff8ad0', '#ffd84a', '#ffffff', '#ff7a5a', '#8ad0ff']);
+    const nextAcc = keep.slice();
+    if (decos.length && r() < 0.56) {
+      const d1 = pick(r, decos);
+      nextAcc.push(d1);
+      if (decos.length > 1 && r() < 0.24) {
+        const rest = decos.filter((d) => d !== d1);
+        nextAcc.push(pick(r, rest));
+      }
+    }
+    L.acc = nextAcc;
+    if (L.acc.includes('scarf')) L.scarfC = cloth();
+    if (L.acc.includes('necklace') || L.acc.includes('earring')) L.gem = pick(r, GEMS);
+    if (L.acc.includes('flower')) L.flowerC = pick(r, FLOWERS);
     return L;
   }
 

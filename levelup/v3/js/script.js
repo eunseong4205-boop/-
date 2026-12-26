@@ -33,8 +33,8 @@
     return best && bd < 260 ? best : null;
   }
 
-  /** 대사 속 인물을 곁에 세운다: 빈 자리를 찾아 몇 걸음 밖에서 걸어 들어오고(world/96d_presence), 장면이 끝나면 걸어 나간다 */
-  function arrive(c, cid, opt) {
+  /** 대사 속 인물을 곁에 세운다: 빈 자리를 찾아 몇 걸음 밖에서 걸어 들어오고(world/96d_presence), 도착한 뒤 마주 보고 대사를 연다 */
+  async function arrive(c, cid, opt) {
     const cc = G.cast && G.cast.get(cid);
     const Wd = W(), p = Wd.player, m = Wd.map;
     if (!cc || !cc.look || !p || !m) return null;
@@ -44,20 +44,41 @@
     const vision = !!(opt && opt.vision);
     const e = c.spawn({ cid, x, y, look: cc.look, name: cc.name, dir: U.dir4(p.x - x, p.y - y), vision, noEnter: vision });
     e.visitor = true;
-    if (vision) { e.vision = true; G.fx.glow(x, y - 12, '#fff2a8', 22, 40); if (G.light) G.light.flare(x, y, 90, 3); if (G.presence) G.presence.fadeIn(e, 0.6); }
     SC.visitors.push(e);
+    if (vision) {
+      e.vision = true;
+      G.fx.glow(x, y - 12, '#fff2a8', 22, 40);
+      if (G.light) G.light.flare(x, y, 90, 3);
+      if (G.presence) G.presence.fadeIn(e, 0.6);
+      await wait(0.28);
+    } else if (G.presence && typeof G.presence.waitEnter === 'function') {
+      await G.presence.waitEnter(e, 0.85);
+      e.dir = U.dir4(p.x - e.x, p.y - e.y, e.dir);
+      if (!opt || !opt.noHeroTurn) p.dir = U.dir4(e.x - p.x, e.y - p.y, p.dir);
+      await wait(0.12);
+    }
     return e;
   }
-  /** 장면이 끝나면 불러 세운 사람들은 걸어 나간다 */
+  /** 장면이 끝나면 불러 세운 사람들은 출구 문이나 화면 끝까지 자연스럽게 걸어 나가며 퇴장한다 */
   function dismiss() {
     const p = W().player;
-    for (const e of SC.visitors) {
-      if (e.dead || e.stay) continue;
-      if (e.vision) { G.fx.glow(e.x, e.y - 12, '#fff2a8', 18, 30); e.dead = true; continue; }
-      const [nx, ny] = p ? U.norm(e.x - p.x || 1, e.y - p.y) : [1, 0];
-      e.leaving = { vx: nx * 50, vy: ny * 40, t: 0 };
-    }
+    const list = SC.visitors;
     SC.visitors = [];
+    for (const e of list) {
+      if (!e || e.dead || e.stay) continue;
+      if (e.vision) {
+        G.fx.glow(e.x, e.y - 12, '#fff2a8', 18, 30);
+        if (G.presence && typeof G.presence.depart === 'function') G.presence.depart(e, { fadeSec: 0.55 });
+        else e.dead = true;
+        continue;
+      }
+      if (G.presence && typeof G.presence.depart === 'function') {
+        G.presence.depart(e, { speed: 52, maxSec: 2.8 });
+      } else {
+        const [nx, ny] = p ? U.norm(e.x - p.x || 1, e.y - p.y) : [1, 0];
+        e.leaving = { vx: nx * 50, vy: ny * 40, t: 0 };
+      }
+    }
   }
   function updLeaving(dt) {
     for (const e of W().awake()) {
@@ -81,7 +102,12 @@
         if (!e && w == null && opt.name && !/narr|sys|remote/.test(opt.style || '')) e = byName(opt.name);
         // 말하는 사람이 지도에 없으면 곁으로 불러 세운다 (방송 · 편지 · 목소리는 opt.remote)
         const remote = opt.remote || /^\((방송|편지|목소리|통신|기록|녹음)/.test(text || '');
-        if (!e && !remote && typeof w === 'string' && w !== 'hero' && w !== 'me') e = arrive(c, w, opt);
+        if (!e && !remote && typeof w === 'string' && w !== 'hero' && w !== 'me') e = await arrive(c, w, opt);
+        if (e && e._enter && G.presence && typeof G.presence.waitEnter === 'function') {
+          await G.presence.waitEnter(e, 0.85);
+          if (e.npc && W().player && !opt.noTurn) { const p = W().player; e.dir = U.dir4(p.x - e.x, p.y - e.y, e.dir); }
+          await wait(0.08);
+        }
         if (remote) opt = Object.assign({ style: 'remote' }, opt);
         const cid = typeof w === 'string' ? w : e && e.cid ? e.cid : null;
         if (opt.bubble && e) { G.cine.bubble(e, text, { life: opt.life || 2.4, kind: opt.kind }); return wait(opt.wait || Math.min(3, 0.6 + text.length * 0.05)); }
@@ -124,6 +150,7 @@
         const e = who(w); if (!e) return Promise.resolve();
         o = o || {};
         const sp = o.speed || (e === W().player ? 70 : 46);
+        if (G.presence && G.presence.cancelEnter) G.presence.cancelEnter(e);
         e.script = true;
         let stuck = 0, way = null, wi = 0, tried = false, ghost = !!(o.ghost || e.noClip), map0 = W().map;
         return frames((dt) => {
@@ -137,15 +164,21 @@
           const step = Math.min(gd, sp * dt);
           const ox = e.x, oy = e.y;
           if (ghost) { e.x += nx * step; e.y += ny * step; } else E.move(W().map, e, nx * step, ny * step);
-          if (U.dist(ox, oy, e.x, e.y) < step * 0.2) {
+          const moved = U.dist(ox, oy, e.x, e.y);
+          if (moved < step * 0.2) {
             stuck += dt;
-            if (stuck > 0.45) {
+            if (stuck > 0.14) {
               stuck = 0;
               if (!tried && G.presence) { tried = true; way = G.presence.pathAround(W().map, e, x, y); wi = 0; if (!way || !way.length) { way = null; ghost = true; } }
               else ghost = true;   // 돌아갈 길도 없다: 사람 사이 · 물건 틈을 비집고 간다 (순간 이동하지 않는다)
             }
           } else stuck = 0;
-          e.dir = U.dir4(nx, ny, e.dir); e.state = 'walk'; e.walkT = (e.walkT || 0) + dt * sp / 46; e.vx = nx * sp; e.vy = ny * sp;
+          if (moved > 0.15) {
+            if (Math.abs(Math.abs(nx) - Math.abs(ny)) >= 0.15) e.dir = U.dir4(e.x - ox, e.y - oy, e.dir);
+            e.state = 'walk'; e.walkT = (e.walkT || 0) + dt * sp / 46; e.vx = nx * sp; e.vy = ny * sp;
+          } else {
+            e.vx = 0; e.vy = 0;
+          }
           return false;
         });
       },
@@ -261,6 +294,50 @@
         return n;
       },
       remove(w) { const e = who(w); if (e) e.dead = true; },
+      /** 화면 밖이나 실내 문에서 자연스럽게 걸어 들어오게 배치하고 도착을 기다린다 */
+      async enter(spec) {
+        spec = spec || {};
+        const e = c.spawn(Object.assign({}, spec, { noEnter: false }));
+        if (e && G.presence && typeof G.presence.waitEnter === 'function') {
+          await G.presence.waitEnter(e, spec.maxSec || 1.2);
+          const p = W().player;
+          if (e.npc && p && !spec.noTurn && spec.dir == null) e.dir = U.dir4(p.x - e.x, p.y - e.y, e.dir);
+          if (spec.pause !== false) await wait(spec.pauseSec || 0.1);
+        }
+        return e;
+      },
+      /** 인물을 출구 문이나 화면 가장자리로 자연스럽게 걸어 나가며 페이드아웃 퇴장시킨다 */
+      async exit(w, opts) {
+        const e = who(w);
+        if (!e || e.dead) return;
+        if (G.presence && typeof G.presence.depart === 'function') await G.presence.depart(e, opts);
+        else e.dead = true;
+      },
+      /** 화자 방향 미세 카메라 틸트 + 감정/돌아서기/다가서기 박자 연출 */
+      async stageBeat(speaker, opts) {
+        opts = opts || {};
+        const e = who(speaker);
+        const p = W().player;
+        if (e && opts.emote) c.emote(e, opts.emote, opts.emoteLife);
+        if (e && (opts.face || opts.turn)) c.face(e, opts.face || opts.turn);
+        else if (e && p && e !== p && !opts.noTurn) c.face(e, p);
+        if (e && opts.step) {
+          let tx = e.x, ty = e.y;
+          if (typeof opts.step === 'number' && p && e !== p) {
+            const [nx, ny] = U.norm(p.x - e.x, p.y - e.y);
+            tx = e.x + nx * opts.step; ty = e.y + ny * opts.step;
+          } else if (typeof opts.step === 'object') {
+            tx = e.x + (opts.step.dx || 0); ty = e.y + (opts.step.dy || 0);
+          }
+          await c.move(e, tx, ty, { speed: opts.speed || 44, ghost: !!opts.ghost });
+        }
+        if (e && p && !opts.noCam && G.cine && typeof G.cine.panTo === 'function') {
+          const dx = U.clamp((e.x - p.x) * 0.3, -28, 28);
+          const dy = U.clamp((e.y - p.y) * 0.3, -22, 22);
+          await G.cine.panTo(p.x + dx, p.y + dy - 8, opts.sec || 0.42);
+        }
+        if (opts.wait) await wait(opts.wait);
+      },
       foe(type, x, y, o) { return G.foes.spawn(type, x, y, o); },
       /** 다른 지도로 */
       async warp(mapId, x, y, dir, o) {
@@ -353,8 +430,12 @@
       G.input.eatAll();
       job.resolve();
       if (SC.queue.length) next();
-      else if (G.game && G.game.scene === 'play' && G.state && W() && W().map && (!G.state.settings || G.state.settings.autosave !== false) && G.st && G.st.save) {
-        G.st.save(G.state, true, 'auto', { silent: true });
+      else {
+        if (G.game && typeof G.game.flushPendingAutosave === 'function') {
+          try { G.game.flushPendingAutosave(); } catch (_) {}
+        } else if (G.game && G.game.scene === 'play' && G.state && W() && W().map && (!G.state.settings || G.state.settings.autosave !== false) && G.st && G.st.save) {
+          G.st.save(G.state, true, 'auto', { silent: true });
+        }
       }
     }
   }

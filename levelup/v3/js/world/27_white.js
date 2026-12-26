@@ -153,7 +153,11 @@
     if (!f('c7_lumie')) { await lumieFirst(c, n); return; }
     if (S().flags.route_lock === 'order' && f('c7_iska') && !f('c7_plan')) { await orderPlan(c, n); return; }
     if (f('c7_edel') && !f('c7_done')) { await lumieLast(c, n); return; }
-    if (f('c7_done')) { await c.say(n, ST.lines({ c7: '기도는 이제 당신을 위해 써요. 가두는 데가 아니라.', c9: '밤의 성에 가요? …에델을 데려가요. 그 애는 이제 스스로 판단할 줄 알아요.' }), { face: 'smile' }); return; }
+    if (f('c7_done')) { await c.say(n, ST.lines({
+      c7: ['기도는 이제 당신을 위해 써요. 누군가를 가두는 데가 아니라.', '제단 촛불을 갈 때마다 세린 생각을 해요. 이제는 조금 덜 아프네요.', '병동 아이들이 오늘 아침엔 창밖 눈을 보며 웃었어요. 그걸로 충분해요.'],
+      c9: ['밤의 성에 가요? …에델을 데려가요. 그 애는 이제 스스로 판단할 줄 알아요.', '돌아오면 병동에 들러요. 노아가 눈사람 하나 더 만들고 기다린다더군요.'],
+      default: ['기도는 이제 당신을 위해 써요. 가두는 데가 아니라.']
+    }), { face: 'smile' }); return; }
     const k = await c.choice('성녀 루미에', ['치료를 받는다', '세린에 대해', '그만둔다'], { who: 'lumie', name: '성녀 루미에' });
     if (k === 0) { c.heal(); c.sfx('heal'); G.fx.glow(G.world.player.x, G.world.player.y - 10, '#fff4d0', 16); await c.say(n, '다 나았어요. 공짜예요. …공짜는 아니지만, 당신이 낼 건 없어요.', { face: 'smile' }); }
     else if (k === 1) await c.say(n, '세린은 웃음이 많았어요. 나는 걔 옆에서 웃는 법을 배웠고… 걔가 없어지고 나서 잊어버렸어요.', { face: 'sad' });
@@ -178,7 +182,7 @@
     const b = buddy();
     if (b === 'cassian') await c.say('cassian', '…스승님은 나한테 그 이야기를 하신 적이 없다. 단 한 번도.', { face: 'shock' });
     else if (b === 'rud') await c.say('rud', '그러니까 대륙 전체를 위해서 한 명을. 계산상으로는 맞아. …계산상으로는.', { face: 'angry' });
-    else await c.say('lyra', '……', { face: 'sad' });
+    else await c.say('lyra', '…노래로도 가릴 수 없는 말이 있군요. 한 사람을 셈에서 지우겠다는 말은.', { face: 'sad' });
     await c.say(n, '동쪽 얼음 예배당에 이스카라는 아이가 있어요. 눈이 보이지 않지만 빛을 봐요. 당신 빛을 한번 보여 줘요. 그 애가 당신을 어떻게 보는지, 나도 궁금해요.', { face: 'normal' });
     c.flag('c7_lumie');
     await c.cinema(false);
@@ -220,7 +224,7 @@
   async function orderPlan(c, n) {
     c.lock(true);
     await c.say('cassian', '성녀님. 기사단 감찰관 카시안입니다. 대성당 지하, 「얼음 창고」의 감찰을 청합니다. 챔피언께 보고되지 않은 빛의 보관은 방위령 위반입니다.', { face: 'normal' });
-    await c.say(n, '……', { face: 'sad' });
+    await c.say(n, '…그동안은 누구에게도 이 문을 열어 준 적이 없었어요.', { face: 'sad' });
     await c.say(n, '거짓말은 못 해요. 있어요. 그동안 모았어요. 보고하지 않은 건… 카이론이 가져갈까 봐서요. 여기 아픈 사람들 몫이라서요.', { face: 'closed' });
     await c.say('cassian', '…규칙대로라면 압수입니다. 그러나 감찰이 먼저입니다. 서리 거인이 깨어난다면 보관 자체가 위험하니까.', { face: 'normal' });
     await c.say(n, '제단 뒤 계단이에요. 조심해요. 거인은 불을 싫어해요.', { face: 'normal' });
@@ -333,7 +337,7 @@
     } else {
       await c.narr('루미에가 노아의 가슴에 손을 얹었다. 남아 있던 금빛이 — 뿌리 쪽에 아주 조금 남아 있던 금빛이 — 눈 한 번 깜빡이는 사이에 사라졌다.\n노아는 살았다. 루미에는 그 자리에 무릎을 꿇었다.');
       await c.say(lu, '…괜찮아요. 이게 제 일이에요. 맡겨 줘서… 기뻐요. 정말로.', { face: 'smile' });
-      await c.say(ed, '……', { face: 'sad' });
+      await c.say(ed, '…성녀님의 손이 또 투명해지셨소. 나는 또 지켜보기만 했소.', { face: 'sad' });
       c.flag('noah_lumie'); c.route('order', 1); c.bond('noah', 1);
     }
     lu.dead = true; ed.dead = true;
@@ -414,7 +418,7 @@
       { t: '「모르겠어요. 그래도 수정 속에 들어가진 않을 거예요.」' },
     ]);
     if (k === 3) await c.say(n, '…그 말이 제일 정직하네요. 나도 그때 그렇게 말할 걸 그랬어요.', { face: 'sad' });
-    else { await c.say(n, '……', { face: 'cry' }); await c.say(n, '그동안 나는 세린의 희생을 사랑이라고 불렀어요. 그렇게 부르지 않으면 견딜 수 없었으니까. 그런데 세린은… 희생을 원한 게 아니었죠.', { face: 'cry' }); c.bond('lumie', 2); c.flag('lumie_moved'); }
+    else { await c.say(n, '…내 귀가 이제야 그 말을 제대로 듣는군요.', { face: 'cry' }); await c.say(n, '그동안 나는 세린의 희생을 사랑이라고 불렀어요. 그렇게 부르지 않으면 견딜 수 없었으니까. 그런데 세린은… 희생을 원한 게 아니었죠.', { face: 'cry' }); c.bond('lumie', 2); c.flag('lumie_moved'); }
     await c.say(n, '이걸 가져가요. [y]치유의 빛[/]. 내 기도를 당신 손에 옮겨 둘게요. 이제 기도는 당신을 지키는 데 쓸게요. 가두는 데가 아니라.', { face: 'smile' });
     G.st.learnSpell(S(), 'heal'); c.sfx('heal'); c.flash('#e8fff0', 0.3);
     await c.say(null, '[g]치유의 빛[/]을 배웠다! 하트 2칸을 천천히 채운다.', { style: 'sys' });
@@ -531,7 +535,7 @@
         await c.cinema(false);
         c.lock(false);
         c.flag('c7p_' + pick);
-        c.journal(pick === 'dawn' ? '서리 거인을 쓰러뜨리고 얼음 창고를 부쉈다. 빛이 눈이 되어 내렸다.' : pick === 'order' ? '서리 거인을 쓰러뜨리고 얼음 창고의 새는 관을 막았다. 기록으로 남긴다.' : '서리 거인을 쓰러뜨렸다. 얼음 창고의 새는 관에 흰빛 표시를 남겼다. 따라가 볼 것이다.');
+        c.journal(pick === 'dawn' ? '서리 거인을 쓰러뜨리고 얼음 창고를 부쉈다. 빛이 눈이 되어 내렸다.' : pick === 'order' ? '서리 거인을 쓰러뜨리고 얼음 창고의 새는 관을 막았다. 기록으로 남긴다.' : '서리 거인을 쓰러뜨렸다. 얼음 창고의 새는 관에 백광 표시를 남겼다. 따라가 볼 것이다.');
       }); };
       r.ctl.R.onEnter = () => { G.script.run(async (c) => {
         c.lock(true); await c.cinema(true); c.camOn(boss, 3);

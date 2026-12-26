@@ -1,11 +1,12 @@
-/* 초상세 시각적 인물 관계도 UI + 교차 인연 12쌍 & 관계 기반 다중 변수 시스템 (G.relWeb)
-   1) 비전 수첩 「관계도」 탭용 흑요석·금실 스타일 인터랙티브 SVG 성좌 관계망 (필터 · 세력 성운 · 클릭 엣지 · 라벨 · 96×96 초상화 도시에 · 관계 집중 뷰)
-   2) 실제 게임 상태(s.bond, s.route, s.chronicle, s.truth, s.flags['rel_evt:...']) 기반 12쌍 실시간 상태 전이
+/* 초상세 시각적 인물 관계도 UI (rev p7) + 교차 인연 20쌍(핵심 12쌍 호환) & Fog-of-War 성좌망 (G.relWeb)
+   1) 비전 수첩 「관계도」 탭용 흑요석·금실 스타일 인터랙티브 SVG 2링 성좌 관계망 (엄격한 만남 해금 · 장애물 회피 베지어 라우팅 · 3탭 인스펙터)
+   2) 실제 게임 상태(s.bond, s.route, s.chronicle, s.truth, s.flags['rel_evt:...']) 기반 20쌍 실시간 상태 전이
       (tension 긴장/대립 → wary 경계/비밀 연대 → trust 신뢰/화해 → resonance 공명/동맹)
-   3) 15인 상세 인물 프로필(CHAR_META) + 12쌍 4단계 양방향 상호 대사(PAIR_QUOTES) + 관계 진척도(pairProgress) + 합동 장면(G.ensembleScenes) 연동
-   4) G.st.derive, G.combat.dmgMod, G.story.shopDisc 안전 체이닝(중복 적용·재래핑 방지)
+   3) 핵심 15인(NODES) + 확장 6인(ALL_NODES 21인) + edel/sepia 프로필(CHAR_META) + 20쌍 4단계 양방향 상호 대사(PAIR_QUOTES)
+   4) G.st.derive(relWebActive === 12 호환), G.combat.dmgMod, G.story.shopDisc 안전 체이닝(중복 적용·재래핑 방지)
    5) 각 마을 비겹침 타일에 중재·소식 전달·선물 이벤트 NPC 12종 자동 등록 (when === if 동일 조건)
-   6) 공개 API: PAIRS, NODES, STATES, CHAR_META, PAIR_QUOTES, stateOf, pairInfo, pairProgress, allStates, activeSynergies, endingVars, renderTab, forgeDiscount */
+   6) 공개 API: version:'p5', rev:'p7', PAIRS(12), NODES(15), ALL_PAIRS(20), ALL_NODES(21), STATES, CHAR_META, PAIR_QUOTES,
+      isMet, visibleGraph, routePairCurve, stateOf, pairInfo, pairProgress, allStates, activeSynergies, endingVars, renderTab, forgeDiscount */
 (function () {
   'use strict';
   const G = globalThis.G;
@@ -39,6 +40,15 @@
     const real = aliasId(id);
     if (real === 'bolt') return !!(s.flags['met:bolt'] || s.flags['met:volt']);
     return !!s.flags['met:' + real];
+  }
+  function isMet(s, id) {
+    if (!s || !id) return false;
+    const real = aliasId(id);
+    return !!(
+      (s.flags && (s.flags['met:' + id] || s.flags['met:' + real]))
+      || (s.bond && (s.bond[id] > 0 || s.bond[real] > 0))
+      || (real === 'bolt' && ((s.bond && s.bond.volt > 0) || (s.flags && s.flags['met:volt'])))
+    );
   }
   function hasChronicle(s, id) {
     return !!(s && Array.isArray(s.chronicle) && s.chronicle.some((e) => e && e.id === id));
@@ -75,16 +85,20 @@
       lumie:    { id: 'lumie',    name: '성녀 루미에',  color: '#fff4d0', desc: '희생을 기도로 삼아 온 하양의 사천왕.' },
       serin:    { id: 'serin',    name: '세린',         color: '#f4f0ff', desc: '천휘의 수정 속에서 잠든 세 번째 그릇.' },
       kairon:   { id: 'kairon',   name: '카이론',       color: '#fff0a8', desc: '천 년의 성광을 짊어진 이리스의 패자.' },
+      graus:    { id: 'graus',    name: '그라우스',     color: '#c8a0a0', desc: '성광 기사단 부단장. 차가운 숫자로 질서를 강요한다.' },
+      goldy:    { id: 'goldy',    name: '금화왕 골디',  color: '#ffd84a', desc: '노랑의 사천왕. 화려한 회계책 뒤에 시린 굶주림의 기억을 품었다.' },
+      vera:     { id: 'vera',     name: '베라 교수',    color: '#d8b0ff', desc: '라벤더 학원 교수이자 세린의 옛 스승.' },
+      pika:     { id: 'pika',     name: '피카',         color: '#e8e8a0', desc: '그늘 참새단의 두목. 동생들을 위해 모래 골목을 누빈다.' },
+      rud:      { id: 'rud',      name: '루드',         color: '#ff7a6a', desc: '성광 기사단 견습이자 레아의 동생.' },
+      yana:     { id: 'yana',     name: '야나',         color: '#f0c080', desc: '모래바다의 여우 귀 길잡이.' },
+      edel:     { id: 'edel',     name: '에델',         color: '#d8e8ff', desc: '루미에를 지키는 백은 기사.' },
+      sepia:    { id: 'sepia',    name: '세피아',       color: '#ffc890', desc: '볼트가 만든 로봇 소녀 N-07. 색을 보고 싶어 한다.' },
     };
     return FALLBACK[real] || { id: real, name: real, color: '#d8c8a0', desc: '여정 속에서 마주친 인연.' };
   }
   function shortName(id) {
     const nm = castInfo(id).name || id;
-    return nm.replace(/\s*(할머니|아저씨|박사|이장|관장|성녀|강철공|그림자)\s*/g, (m) => {
-      if (m.includes('할머니')) return '';
-      if (m.includes('아저씨')) return '';
-      return '';
-    }).trim() || nm;
+    return nm.replace(/\s*(할머니|아저씨|박사|이장|관장|성녀|강철공|그림자|교수|금화왕)\s*/g, '').trim() || nm;
   }
   function esc(str) {
     return String(str == null ? '' : str)
@@ -129,7 +143,16 @@
     bolt:     { faction: '학술·항구',   factionCol: '#c8d0dc', cat: 'faction',   hometown: '그레이 공방',   hobby: '황동 태엽 분해, 시제품 설계', personality: ['괴짜', '완벽주의', '진심'],   secretReq: 3, secret: '자신이 설계한 봉납탑이 사람들을 갉아먹는 데 쓰였다는 죄책감에 밤마다 설계도를 고쳐 쓴다.', heroQuotes: { low: '비켜 봐! 톱니 치수가 0.2밀리 어긋났다고!', mid: '흠, 자네 손재주도 꽤 쓸 만하군. 나사 하나만 잡아 줘.', high: '이젠 누군가를 가두는 기계가 아니라, 자유롭게 하는 장치를 만들겠네. 자네와 함께!' } },
     lumie:    { faction: '천휘·사천왕', factionCol: '#fff4d0', cat: 'faction',   hometown: '화이트 설원',   hobby: '기도문 필사, 눈꽃 관상',    personality: ['경건함', '온화함', '희생'],    secretReq: 3, secret: '스스로 짐을 떠안는 것만이 기도라 믿었지만, 사실 누구보다 따뜻한 손을 잡고 싶어 했다.', heroQuotes: { low: '차가운 눈길에 다치신 곳은 없으신가요. 잠시 기도드릴게요.', mid: '당신의 말에는 이상하게 제 어깨를 가볍게 만드는 온기가 있네요.', high: '이제는 제 자신을 위해서도 작은 기도를 올려 보려 합니다… 당신 곁에서요.' } },
     serin:    { faction: '천휘·사천왕', factionCol: '#f4f0ff', cat: 'faction',   hometown: '천휘의 수정',   hobby: '오래된 기억 회상, 꽃차',    personality: ['초연함', '애틋함', '강인함'],  secretReq: 3, secret: '천 년의 잠 속에서도 그린 마을의 풀내음과 카이론의 서툰 웃음소리만큼은 끝내 잊지 않았다.', heroQuotes: { low: '수정 너머로 전해지는 목소리가… 아주 멀리서 들려와요.', mid: '당신과 이야기를 나누면, 멈춰 있던 세월이 한 뼘씩 흐르는 것 같아요.', high: '긴 밤이 끝나면 가장 먼저 아침 햇살 아래에서 당신께 고맙다고 말할게요.' } },
-    kairon:   { faction: '천휘·사천왕', factionCol: '#fff0a8', cat: 'faction',   hometown: '천휘성 정상',   hobby: '별빛 응시, 옛 서한 보관',  personality: ['위엄', '고독', '집념'],      secretReq: 4, secret: '세상을 얼려 붙이려 했던 건 권력이 아니라, 또다시 소중한 사람을 잃지 않기 위한 서툰 집착이었다.', heroQuotes: { low: '여명 따위가 천 년의 질서를 흔들 수 있을 것 같으냐.', mid: '그대는… 내가 오래전에 버려 둔 질문을 다시 꺼내 오는구나.', high: '긴 고독 끝에서 처음으로 나의 내일을 다른 이에게 맡겨 보마.' } },
+    kairon:   { faction: '천휘·사천왕', factionCol: '#fff0a8', cat: 'faction', filterCat: 'hostile', hometown: '천휘성 정상',   hobby: '별빛 응시, 옛 서한 보관',  personality: ['위엄', '고독', '집념'],      secretReq: 4, secret: '세상을 얼려 붙이려 했던 건 권력이 아니라, 또다시 소중한 사람을 잃지 않기 위한 서툰 집착이었다.', heroQuotes: { low: '여명 따위가 천 년의 질서를 흔들 수 있을 것 같으냐.', mid: '그대는… 내가 오래전에 버려 둔 질문을 다시 꺼내 오는구나.', high: '긴 고독 끝에서 처음으로 나의 내일을 다른 이에게 맡겨 보마.' }, giftHint: '옛 서한과 관련 있는 고서나 빛나는 유물' },
+    /* 확장 6인 (ALL_NODES 21인) + 외부 연계 2인 */
+    graus:    { faction: '성광 기사단', factionCol: '#c8a0a0', cat: 'faction', filterCat: 'hostile', hometown: '성광 왕성',     hobby: '세목 검산, 병참 지도 정리', personality: ['냉혹함', '계산적', '강박'],   secretReq: 3, secret: '젊은 시절 무너진 전선에서 명령을 어겼다가 동료를 잃은 뒤, 모든 사람을 숫자로만 다루기 시작했다.', heroQuotes: { low: '비효율적인 발걸음이군. 세목에서 벗어나지 마라.', mid: '네가 흔들어 놓은 계산식이 예상보다 흥미로운 오차를 내는구나.', high: '…그래, 숫자만으로 잴 수 없는 무게가 있다는 걸 인정하지.' }, giftHint: '단정한 기록 도구나 고순도 광물' },
+    goldy:    { faction: '천휘·사천왕', factionCol: '#ffd84a', cat: 'faction', filterCat: 'hostile', hometown: '옐로 교역로',   hobby: '금화 감정, 회계 검증',      personality: ['실리적', '자존심', '속정'],   secretReq: 3, secret: '어릴 적 사막 뒷골목에서 빈 그릇만 핥았던 기억 때문에, 값싼 동정보다 정당한 거래만을 고집한다.', heroQuotes: { low: '공짜는 없어. 내 시간을 쓰려면 그만한 값을 치러야지.', mid: '호오, 거래 감각이 꽤 늘었군. 다음 건도 기대해 보지.', high: '이번 한 번만큼은 이자 없이, 진심으로 네 편에 걸어 주마.' }, giftHint: '황금빛 장식품이나 값진 교역품' },
+    vera:     { faction: '학술·항구',   factionCol: '#d8b0ff', cat: 'companion', filterCat: 'dawn', hometown: '퍼플 라벤더원', hobby: '고서 복원, 허브차 달이기', personality: ['사려 깊음', '자책', '지혜'],  secretReq: 3, secret: '세린을 수정으로 떠나보낸 날의 낡은 메모 한 장을 지금도 찻잔 밑에 눌려 두고 버리지 못한다.', heroQuotes: { low: '라벤더원의 고요를 깨뜨리지 않는다면 언제든 들르세요.', mid: '그대의 시선은 오래된 문장 사이에서 진심을 잘 건져 내는군요.', high: '서투른 어른을 믿어 주어 고맙습니다. 이제 저도 도망치지 않을게요.' }, giftHint: '따뜻한 찻잎이나 낡은 필사본' },
+    pika:     { faction: '새벽단',      factionCol: '#e8e8a0', cat: 'companion', filterCat: 'dawn', hometown: '옐로 그늘골목', hobby: '지붕 달리기, 사탕 숨기기', personality: ['날렵함', '의리', '자존심'],   secretReq: 3, secret: '훔친 빵과 설탕은 언제나 자기 입에 넣기 전에 아픈 막내 동생들의 그릇에 먼저 나눈다.', heroQuotes: { low: '야, 지갑 간수 잘 해! 여기선 눈 한 번 깜박이면 사라진다고.', mid: '흥, 너랑 있으면 훔칠 필요도 없이 기분이 묵직해지네.', high: '우리 참새단 깃발 아래에선 네가 제일 든든한 형님… 아니, 단짝이야!' }, giftHint: '달콤한 간식이나 구운 옥수수' },
+    rud:      { faction: '성광 기사단', factionCol: '#ff7a6a', cat: 'faction', filterCat: 'order', hometown: '레드 외곽',     hobby: '세목 기록, 목검 연습',      personality: ['고지식함', '불안', '누나 그리움'], secretReq: 3, secret: '누나 레아가 기사단을 떠난 날 이후로, 복귀 시간을 분 단위로 적으며 흔들리지 않으려 애쓴다.', heroQuotes: { low: '숫자는 거짓말 안 해. 통과하려면 통행 증서부터 보여 줘.', mid: '…이상하네. 너와 이야기하면 내 계산보다 마음이 먼저 흔들려.', high: '누나 곁에 서는 것, 이젠 계산하지 않고 내가 직접 고를게.' }, giftHint: '숫돌이나 단정한 전투 소모품' },
+    yana:     { faction: '새벽단',      factionCol: '#f0c080', cat: 'companion', filterCat: 'dawn', hometown: '모래바다 오아시스', hobby: '별자리 지도 그리기, 바람 읽기', personality: ['민첩함', '침착함', '애향심'], secretReq: 3, secret: '말라 버린 고향 우물에서 주운 작은 조약돌을 지금도 스카프 끝에 묶어 들고 다닌다.', heroQuotes: { low: '사막은 낯선 발자국을 오래 남기지 않아. 내 뒤를 바짝 따라와.', mid: '별빛이 길을 열어 줄 때, 네 발소리는 유난히 반갑더라.', high: '언젠가 고향 우물에 다시 물이 차오르면, 너부터 초대할게.' }, giftHint: '맑은 물이나 여행길에 좋은 건어·식량' },
+    edel:     { faction: '성광 기사단', factionCol: '#d8e8ff', cat: 'faction', filterCat: 'order', hometown: '화이트 설원',   hobby: '백은 갑주 손질, 검무',      personality: ['충직함', '절제', '단단함'],   secretReq: 3, secret: '성녀의 희생을 막고 싶지만 맹세에 묶여 침묵해야 한다는 모순 속에서 매일 검날을 갈고 있다.', heroQuotes: { low: '성녀님께 다가서려거든 먼저 그대의 뜻을 밝히시오.', mid: '그대의 온기가 성녀님의 어깨를 가볍게 하오. 감사하오.', high: '이제 내 검은 맹세가 아니라, 성녀님의 웃음을 지키기 위해 휘두르겠소.' }, giftHint: '맑은 약초나 갑주 연마용 재료' },
+    sepia:    { faction: '학술·항구',   factionCol: '#ffc890', cat: 'companion', filterCat: 'dawn', hometown: '그레이 공방',   hobby: '유리 조각 모으기, 하늘 관찰', personality: ['순수함', '호기심', '솔직함'], secretReq: 3, secret: '기체 번호 N-07로 불리지만, 볼트의 낡은 도면 귀퉁이에 적힌 「딸에게」라는 글귀를 보물처럼 저장해 두었다.', heroQuotes: { low: '인사 입력 완료. 너의 이름은 기억 회로에 저장했다.', mid: '너와 함께 있으면 가슴 부품의 온도가 평소보다 1.8도 올라간다.', high: '진짜 노을과 바다색을 같이 보러 가는 약속, 영구 보존 영역에 넣었다!' }, giftHint: '반짝이는 유리 조각이나 구리 부속' },
   };
 
   /* ───────── 12쌍 4단계 양방향 상호 대사 (상태 전이 시 실시간 변경) ───────── */
@@ -300,6 +323,119 @@
         wary: '우체부 아저씨가 전해 준 조개껍데기에서 정말 바다 바람 소리가 났어요!',
         trust: '루체 누나한테 줄 등대 그림을 매일 조금씩 칠하고 있어요.',
         resonance: '누나가 등대 불을 지켜 주니까, 제 내일도 수평선처럼 환하게 트인 것 같아요!',
+      },
+    },
+    /* 확장 8쌍 양방향 4단계 대사 */
+    graus_cassian: {
+      aToB: {
+        tension: '명령보다 동정을 앞세우는 기사는 전선을 무너뜨릴 뿐이다, 카시안.',
+        wary: '…네 보고서가 빈틈없이 정직하다는 점 하나만큼은 부정하지 않지.',
+        trust: '네가 지키려는 건 왕관이 아니라 사람이었군. …옛날의 나처럼.',
+        resonance: '내 계산서에서 빠졌던 마지막 변수가 바로 너였구나. 이제 네 검을 믿으마.',
+      },
+      bToA: {
+        tension: '종이 위 숫자 하나로 사람들의 숨을 잘라 내는 것, 그것이 기사도의 뜻이오?',
+        wary: '부단장님께서 그날 잃은 동료들의 이름을 아직 외우고 계셨군요.',
+        trust: '과거의 흉터를 외면하지 않으신다면, 저도 당신 곁에서 질서를 다시 세우겠소.',
+        resonance: '서류 위의 칼날을 거둔 당신과 함께라면, 진정한 성광 기사단이 돌아올 것이오.',
+      },
+    },
+    graus_kairon: {
+      aToB: {
+        tension: '폐하, 이번 분기 봉납 수치가 예정치에서 0.4퍼센트 어긋났습니다.',
+        wary: '…이 수치들 뒤에 깃든 폐하의 침묵이, 실은 두려움이었다는 걸 알고 있습니다.',
+        trust: '천 년의 계산표를 멈추신다면, 저 역시 무거운 잉크를 내려놓겠습니다.',
+        resonance: '비워 둔 마지막 칸에 더는 숫자가 아니라 사람의 이름을 채워 올리겠습니다.',
+      },
+      bToA: {
+        tension: '그라우스, 그대가 나를 닮아 가는 것이 기쁘면서도 가장 쓰라리구나.',
+        wary: '숫자를 올리는 손끝이 떨리는군. 그대도 아직 완전히 얼지는 않았어.',
+        trust: '이제 그 두꺼운 세목을 덮어도 좋다. 내 집착을 더는 네게 떠넘기지 않으마.',
+        resonance: '오랜 시간 내 그림자에서 계산을 떠맡아 준 충의, 잊지 않겠다.',
+      },
+    },
+    goldy_pika: {
+      aToB: {
+        tension: '내 마차에서 설탕 한 봉지 슬쩍한 녀석, 대가는 정당하게 치러야지.',
+        wary: '…흥, 자기 몫은 굶고 막내 애부터 챙겼단 말이지. 골치 아픈 녀석.',
+        trust: '동정은 사양이다. 대신 모래길 표식을 맡아 주면 정식 삯을 쳐 주마.',
+        resonance: '이제는 도둑질 말고 네 땀으로 사막을 지켜라. 네 첫 보증인은 나다.',
+      },
+      bToA: {
+        tension: '금화왕이든 뭐든, 동생들 배 채운 건 절대 못 토해 낸다!',
+        wary: '뭐…? 옛날에 아저씨도 뒷골목에서 빈 그릇을 핥았다고?',
+        trust: '진짜 정식으로 일손을 사는 거지? 좋아, 웅덩이는 하나도 안 놓친다!',
+        resonance: '공짜가 싫다면서 제일 크게 챙겨 주는 어른이네. 고마워, 골디 아저씨!',
+      },
+    },
+    vera_viola: {
+      aToB: {
+        tension: '비올라, 완벽한 수식만 좇다 보면 눈앞의 사람 마음을 놓친단다.',
+        wary: '찻잔 밑의 낡은 메모를… 네가 알아차렸구나. 부끄러운 스승이지.',
+        trust: '이제 혼자 서재를 잠그지 않으마. 세린의 빈자리를 함께 기억하자.',
+        resonance: '네가 계산표를 넘어 진심을 골랐구나. 이 스승의 가장 큰 자랑이란다.',
+      },
+      bToA: {
+        tension: '교수님께서 또 아무 말씀 없이 찻잔만 식히시는 건 보기 싫어요.',
+        wary: '세린 선배의 흔적을 지우려 하신 게 아니라… 차마 못 버리신 거군요.',
+        trust: '이제 혼자 짐 지지 마세요. 저도 교수님의 연구와 마음을 함께 도울게요.',
+        resonance: '완벽한 수재가 아니라, 교수님의 제자라서 정말 다행이에요.',
+      },
+    },
+    rud_lea: {
+      aToB: {
+        tension: '누나는 스스로 제복을 벗고 날 두고 갔잖아! 복귀 시간까지 7분 남았어!',
+        wary: '검집 안쪽에… 내 이름이 아직 남아 있었단 말이야?',
+        trust: '숫자는 거짓말 안 하지만, 이번엔 누나 목소리를 100퍼센트 믿어 볼게.',
+        resonance: '이제는 초소 벽 너머가 아니라, 누나랑 나란히 서서 지킬게!',
+      },
+      bToA: {
+        tension: '루드, 뺨 흉터에 또 굳은살이 배겼네. 잔소리라도 듣고 약 좀 발라.',
+        wary: '널 두고 떠난 게 아니라, 네가 먼저 부서질까 봐 벽을 두드리러 나간 거야.',
+        trust: '미안해, 루드. 이제는 너 혼자 밤마다 원부 쳐다보게 두지 않을게.',
+        resonance: '내 동생이 이렇게 단단히 버텨 주었으니, 이젠 우리 남매가 함께 여명을 연다!',
+      },
+    },
+    yana_goldy: {
+      aToB: {
+        tension: '금화왕, 모래바다는 종이 위 숫자처럼 호락호락하지 않아.',
+        wary: '그래도 대상 행렬을 위해 밤길을 밝히겠다는 말엔 거짓이 없구나.',
+        trust: '별자리 방향은 내가 잡아 줄게. 삯은 고향 우물 복구 자금으로 쳐 줘.',
+        resonance: '네가 연 교역로 위로 모래바다의 맑은 바람이 다시 불기 시작했어.',
+      },
+      bToA: {
+        tension: '여우 귀 길잡이, 길 하나 틀리면 위약금은 두 배다. 각오해라.',
+        wary: '마른 우물 조약돌을 아직도 품고 다닌다니… 내 계산보다 질긴 마음이군.',
+        trust: '호오, 안개 모래폭풍에서도 정확히 오아시스를 짚어 냈군. 삯을 얹어 주마.',
+        resonance: '사막을 살리는 거래라면 언제든 내 금고를 열지. 최고의 길잡이야.',
+      },
+    },
+    lumie_edel: {
+      aToB: {
+        tension: '에델, 저를 감싸느라 당신의 갑주가 늘 먼저 차가워지네요.',
+        wary: '설원의 바람 속에서도 묵묵히 곁을 지켜 주셔서 늘 미안하고 고맙소.',
+        trust: '이제는 제가 쓰러지지 않게 지켜 주는 것만이 아니라, 함께 쉬어 가요.',
+        resonance: '당신의 백은 방패가 곁에 있으니, 저도 봄빛을 바랄 용기가 생겼어요.',
+      },
+      bToA: {
+        tension: '성녀님께서 또 홀로 기력을 쏟으시려 하시오. 제 맹세가 무색하오.',
+        wary: '눈송이보다 여린 손으로 설원의 무게를 견디시는데 어찌 물러서겠소.',
+        trust: '이제 내 검은 희생을 지키는 칼이 아니라 성녀님의 웃음을 지키는 방패오.',
+        resonance: '성녀님께서 바라시는 따뜻한 내일까지, 이 목숨을 다해 호위하겠소.',
+      },
+    },
+    bolt_sepia: {
+      aToB: {
+        tension: '쓸데없는 질문은 연료 낭비다, N-07. 회로 점검이나 받아!',
+        wary: '…색유리 조각을 눈에 대고 웃는 회로는 내가 설계한 적이 없는데.',
+        trust: '그래, N-07이 아니라 세피아다. 다음엔 진짜 바다를 보러 가자꾸나.',
+        resonance: '내 인생 최고의 발명품은 봉납탑이 아니라, 노을을 기억하는 네 웃음일세!',
+      },
+      bToA: {
+        tension: '질문. 왜 내 시야에는 쇠빛과 회색만 입력되는가?',
+        wary: '볼트의 도면 귀퉁이 「딸에게」라는 글귀, 영구 보존 영역에 복사했다.',
+        trust: '볼트의 수염이 파란 유리 너머로 보이니 가슴 부품 온도가 2도 올라간다.',
+        resonance: '함께 바다를 보러 가는 약속, 전원 꺼지지 않는 한 절대 지우지 않겠다!',
       },
     },
   };
@@ -655,10 +791,221 @@
   const PAIR_MAP = {};
   PAIRS.forEach((p) => { PAIR_MAP[p.id] = p; });
 
+  /* ───────── 확장 8쌍 정의 (ALL_PAIRS = 20쌍, 핵심 12쌍 PAIRS/derive 무손상) ───────── */
+  const EXTRA_PAIRS = [
+    {
+      id: 'graus_cassian', a: 'graus', b: 'cassian', title: '서류 위의 칼날',
+      shortEff: '방어·규율 이해 심화 (연대기 서사 확장)',
+      trustEff: '기사단 내부 진실 해금 · 방어 전술 기록',
+      resEff: '서류 너머의 진심이 닿아 기사단의 균열이 봉합된다.',
+      history: '부단장 그라우스는 냉혹한 세목으로 기사단을 통제했고, 제자 카시안은 그 숫자 사이에서 지워지는 사람들을 외면하지 못했다.',
+      tensionDesc: '효율을 좇는 부단장과 사람을 지키려는 제자가 차가운 침묵 속에 맞선다.',
+      waryDesc: '그라우스의 엄격함 뒤에 과거 동료들을 잃은 상처가 있음을 카시안이 어렴풋이 알았다.',
+      trustDesc: '서로 다른 신념으로 날을 세웠던 두 기사가 처음으로 같은 진실을 마주했다.',
+      resDesc: '숫자만의 기사단이 아닌 사람을 품는 기사단의 기틀을 함께 되살리기로 다짐했다.',
+      condText: '신뢰: 두 인연 ♥2 또는 중재 완료 / 공명: 합산 ♥6 또는 각성·질서 노선 심화',
+      hint: '카시안과 그라우스 모두와 대화를 이어 가며 기사단 기록을 살펴보자.',
+      evalState(s) {
+        const bA = bondOf(s, 'graus'), bB = bondOf(s, 'cassian');
+        const fl = (s && s.flags) || {}, r = (s && s.route) || {};
+        if ((bA >= 3 && bB >= 3 && bA + bB >= 6) || (fl['awk:cassian'] && bA >= 2) || ((r.order || 0) >= 4 && bA + bB >= 4)) return 'resonance';
+        if (evtDone(s, 'graus_cassian') || (bA >= 2 && bB >= 2)) return 'trust';
+        if (bA + bB >= 2 || (isMet(s, 'graus') && isMet(s, 'cassian'))) return 'wary';
+        return 'tension';
+      },
+    },
+    {
+      id: 'graus_kairon', a: 'graus', b: 'kairon', title: '성광의 계산서',
+      shortEff: '천휘 체제의 내막 해금',
+      trustEff: '봉납 수치의 숨은 의도 단서 해금',
+      resEff: '천 년을 묶어 둔 계산서의 마지막 장이 열린다.',
+      history: '그라우스는 카이론의 명령을 가장 충실히 숫자로 옮겼으나, 그 숫자가 감추려는 건 패자의 오래된 고독이었다.',
+      tensionDesc: '차갑게 수치를 보고하는 부단장과 그 위에 앉은 패자 사이엔 얼음 같은 거리가 흐른다.',
+      waryDesc: '봉납 수치의 미세한 오차 속에서 그라우스가 처음으로 망설임을 드러냈다.',
+      trustDesc: '패자는 더 이상 침묵의 무게를 부하에게 떠넘기지 않겠다고 인정했다.',
+      resDesc: '두 사람은 이제 숫자가 아니라 살아 숨 쉬는 이름들로 천휘의 마지막 장을 대면한다.',
+      condText: '신뢰: 두 인연 ♥2 또는 진실 조각 2개 / 공명: 진실 조각 4개 이상 + 합산 ♥4',
+      hint: '진실 조각을 모으고 카이론·그라우스의 서한을 추적하자.',
+      evalState(s) {
+        const bA = bondOf(s, 'graus'), bB = bondOf(s, 'kairon');
+        const tc = truthCount(s), fl = (s && s.flags) || {};
+        if ((tc >= 4 || fl.c12_persuaded) && bA + bB >= 4) return 'resonance';
+        if (evtDone(s, 'graus_kairon') || tc >= 2 || (bA >= 2 && bB >= 2)) return 'trust';
+        if (bA + bB >= 1 || (isMet(s, 'graus') && isMet(s, 'kairon'))) return 'wary';
+        return 'tension';
+      },
+    },
+    {
+      id: 'goldy_pika', a: 'goldy', b: 'pika', title: '공짜 없는 저녁',
+      shortEff: '사막 뒷골목 교역망 서사 해금',
+      trustEff: '그늘 참새단 정식 수송 계약 체결',
+      resEff: '골디의 보증으로 사막 아이들이 굶주림에서 벗어난다.',
+      history: '사막 뒷골목의 소년 피카는 동생들을 먹이려 골디의 마차에서 설탕을 훔쳤다. 그러나 골디 역시 똑같이 빈 그릇을 핥던 소년이었다.',
+      tensionDesc: '공짜를 증오하는 금화왕과 자존심 강한 소매치기가 마주 서서 으르렁거린다.',
+      waryDesc: '피카가 훔친 설탕의 이유를 들은 골디의 눈빛이 잠깐 흔들렸다.',
+      trustDesc: '동정 대신 정당한 노임이 걸린 사막 야간 수송 계약이 맺어졌다.',
+      resDesc: '그늘 참새단과 금화왕의 상단이 나란히 사막의 밤길을 지키는 동맹이 되었다.',
+      condText: '신뢰: 두 인연 ♥2 또는 합동 장면 감상 / 공명: 합산 ♥6 또는 장면 완료+♥4',
+      hint: '옐로 교역로 북동쪽 천막 그늘에서 두 사람의 거래를 지켜보자.',
+      evalState(s) {
+        const bA = bondOf(s, 'goldy'), bB = bondOf(s, 'pika');
+        const fl = (s && s.flags) || {};
+        const sc = !!(fl['scene:cx_yellow_deal'] || (s && s.castSeen && s.castSeen.cx_yellow_deal));
+        if ((bA >= 3 && bB >= 3 && bA + bB >= 6) || (sc && bA + bB >= 4)) return 'resonance';
+        if (evtDone(s, 'goldy_pika') || sc || (bA >= 2 && bB >= 2)) return 'trust';
+        if (bA + bB >= 2 || (isMet(s, 'goldy') && isMet(s, 'pika'))) return 'wary';
+        return 'tension';
+      },
+    },
+    {
+      id: 'vera_viola', a: 'vera', b: 'viola', title: '빈 찻잔의 계승',
+      shortEff: '라벤더 학원 숨은 기록 해금',
+      trustEff: '스승과 제자가 같은 진실을 나누기 시작했다',
+      resEff: '과거의 죄책감이 내려앉고 학원의 새 지식이 열린다.',
+      history: '세린을 잃은 뒤 찻잔 밑 메모를 버리지 못한 교수 베라와, 완벽한 계산으로 스승을 지키려 애쓴 수재 비올라.',
+      tensionDesc: '스승의 침묵과 제자의 조급한 완벽주의가 서로를 조금씩 밀어낸다.',
+      waryDesc: '비올라는 스승이 냉정했던 게 아니라 슬픔을 감추고 있었음을 깨달았다.',
+      trustDesc: '잠겨 있던 서재 문이 열리며 두 사람이 나란히 오래된 각주를 복원했다.',
+      resDesc: '완벽한 수식 대신 사람과 진실을 택한 사제의 결속이 완성되었다.',
+      condText: '신뢰: 두 인연 ♥2 또는 블루 서고 장면 완료 / 공명: 합산 ♥6 또는 장면+♥4',
+      hint: '블루 항구 북동쪽 젖은 서가에서 네 학자의 복원 이야기를 들어 보자.',
+      evalState(s) {
+        const bA = bondOf(s, 'vera'), bB = bondOf(s, 'viola');
+        const fl = (s && s.flags) || {};
+        const sc = !!(fl['scene:cx_blue_archive'] || (s && s.castSeen && s.castSeen.cx_blue_archive));
+        if ((bA >= 3 && bB >= 3 && bA + bB >= 6) || (sc && bA + bB >= 4)) return 'resonance';
+        if (evtDone(s, 'vera_viola') || sc || (bA >= 2 && bB >= 2)) return 'trust';
+        if (bA + bB >= 2 || (isMet(s, 'vera') && isMet(s, 'viola'))) return 'wary';
+        return 'tension';
+      },
+    },
+    {
+      id: 'rud_lea', a: 'rud', b: 'lea', title: '남매의 흉터',
+      shortEff: '남매 화해 연대기 해금',
+      trustEff: '루드와 레아가 서로의 검집을 마주 보았다',
+      resEff: '기사단과 새벽단의 경계를 넘어 두 남매가 다시 나란히 선다.',
+      history: '동생을 지키기 위해 제복을 벗고 나간 누나 레아와, 버림받았다고 믿어 숫자로 자신을 가둔 동생 루드.',
+      tensionDesc: '복귀 시간만 되뇌는 동생과 말없이 약을 챙기는 누나가 날카롭게 엇갈린다.',
+      waryDesc: '낡은 검집 안쪽에 새겨진 이름 앞에서 루드의 완고한 방벽이 흔들렸다.',
+      trustDesc: '처음으로 서로의 흉터를 감추지 않고 울음과 사과를 나누었다.',
+      resDesc: '서로 다른 진영에 섰던 남매가 같은 여명을 향해 검을 맞췄다.',
+      condText: '신뢰: 두 인연 ♥2 또는 레드 연무장 장면 완료 / 공명: 합산 ♥6 또는 장면+♥4',
+      hint: '레드 광산촌 북동쪽 연무장 어귀에서 남매의 재회를 지켜보자.',
+      evalState(s) {
+        const bA = bondOf(s, 'rud'), bB = bondOf(s, 'lea');
+        const fl = (s && s.flags) || {};
+        const sc = !!(fl['scene:cx_red_blade'] || (s && s.castSeen && s.castSeen.cx_red_blade));
+        if ((bA >= 3 && bB >= 3 && bA + bB >= 6) || (sc && bA + bB >= 4)) return 'resonance';
+        if (evtDone(s, 'rud_lea') || sc || (bA >= 2 && bB >= 2)) return 'trust';
+        if (bA + bB >= 2 || (isMet(s, 'rud') && isMet(s, 'lea'))) return 'wary';
+        return 'tension';
+      },
+    },
+    {
+      id: 'yana_goldy', a: 'yana', b: 'goldy', title: '모래길의 계약',
+      shortEff: '사막 오아시스 복구 서사 해금',
+      trustEff: '야간 사막 교역로 안전 확보',
+      resEff: '골디의 자금과 야나의 별자리 지도가 고향 우물을 되살린다.',
+      history: '사막을 읽는 여우 귀 길잡이 야나는 말라 버린 고향 우물을 되살리기 위해, 실리만을 따지는 금화왕과 까다로운 거래에 나섰다.',
+      tensionDesc: '모래바람을 믿는 길잡이와 위약금부터 따지는 상인이 신경전을 벌인다.',
+      waryDesc: '야나가 품은 조약돌의 사연을 알고 난 뒤 골디의 계약 조건이 부드러워졌다.',
+      trustDesc: '안개 모래폭풍 속에서 오아시스를 짚어 낸 야나에게 정식 보상이 돌아갔다.',
+      resDesc: '수송로의 이익이 고향 우물 복구로 이어지며 사막에 새 바람이 분다.',
+      condText: '신뢰: 두 인연 ♥2 또는 옐로 장면 완료 / 공명: 합산 ♥6 또는 장면+♥4',
+      hint: '옐로 교역로에서 야나와 골디의 대상 계약을 도우자.',
+      evalState(s) {
+        const bA = bondOf(s, 'yana'), bB = bondOf(s, 'goldy');
+        const fl = (s && s.flags) || {};
+        const sc = !!(fl['scene:cx_yellow_deal'] || (s && s.castSeen && s.castSeen.cx_yellow_deal));
+        if ((bA >= 3 && bB >= 3 && bA + bB >= 6) || (sc && bA + bB >= 4)) return 'resonance';
+        if (evtDone(s, 'yana_goldy') || sc || (bA >= 2 && bB >= 2)) return 'trust';
+        if (bA + bB >= 2 || (isMet(s, 'yana') && isMet(s, 'goldy'))) return 'wary';
+        return 'tension';
+      },
+    },
+    {
+      id: 'lumie_edel', a: 'lumie', b: 'edel', title: '백은의 서약',
+      shortEff: '설원 성소의 수호 서사 해금',
+      trustEff: '에델이 희생 대신 동행의 방패를 택한다',
+      resEff: '기도와 백은의 맹세가 맞물려 차가운 설원에 봄볕이 스민다.',
+      history: '모든 고통을 혼자 짊어지려는 성녀 루미에와, 맹세 때문에 말없이 곁에서만 갑주를 식혀 온 기사 에델.',
+      tensionDesc: '성녀는 기사의 희생을 염려하고, 기사는 성녀의 무모한 기도를 말리지 못한다.',
+      waryDesc: '차가운 바람 아래 서로의 어깨가 얼마나 무거운지 비로소 털어놓았다.',
+      trustDesc: '맹세의 칼이 이제 고통을 참는 도구가 아닌 웃음을 지키는 방패로 바뀌었다.',
+      resDesc: '두 사람은 희생의 끝이 아닌 따뜻한 봄을 함께 맞기로 서약했다.',
+      condText: '신뢰: 두 인연 ♥2 또는 화이트 성소 장면 완료 / 공명: 합산 ♥6 또는 장면+♥4',
+      hint: '화이트 설원 북동쪽 성소에서 네 사람의 기도를 함께하자.',
+      evalState(s) {
+        const bA = bondOf(s, 'lumie'), bB = bondOf(s, 'edel');
+        const fl = (s && s.flags) || {};
+        const sc = !!(fl['scene:cx_white_prayer'] || (s && s.castSeen && s.castSeen.cx_white_prayer));
+        if ((bA >= 3 && bB >= 3 && bA + bB >= 6) || (sc && bA + bB >= 4)) return 'resonance';
+        if (evtDone(s, 'lumie_edel') || sc || (bA >= 2 && bB >= 2)) return 'trust';
+        if (bA + bB >= 2 || (isMet(s, 'lumie') && isMet(s, 'edel'))) return 'wary';
+        return 'tension';
+      },
+    },
+    {
+      id: 'bolt_sepia', a: 'bolt', b: 'sepia', title: '색채의 회로',
+      shortEff: '회색 공방 부녀 서사 해금',
+      trustEff: '볼트가 기체 번호 대신 이름을 불러 준다',
+      resEff: '색유리 등불 아래 노을과 바다색이 세피아의 기억에 영구 저장된다.',
+      history: '봉납탑을 설계한 죄책감에 갇힌 기공사 볼트와, 그가 만든 자동인형 N-07 세피아. 두 사람은 회색 공방에서 진짜 색을 찾고 있었다.',
+      tensionDesc: '볼트는 쓸데없는 감정을 연료 낭비라 꾸짖고, 세피아는 왜 하늘이 회색뿐인지 묻는다.',
+      waryDesc: '도면 귀퉁이에 적힌 「딸에게」라는 세 글자가 두 사람의 회로를 따뜻하게 이었다.',
+      trustDesc: '색유리 등불이 밝혀진 순간, 볼트는 비로소 N-07이 아닌 세피아라는 이름을 불렀다.',
+      resDesc: '기공과 마음이 맞닿아, 함께 진짜 바다와 노을을 보러 가는 약속이 영구 저장되었다.',
+      condText: '신뢰: 두 인연 ♥2 또는 그레이 등불 장면 완료 / 공명: 합산 ♥6 또는 장면+♥4',
+      hint: '그레이 공방 북동쪽 굴뚝 옆에서 색유리 등불을 함께 켜 보자.',
+      evalState(s) {
+        const bA = bondOf(s, 'bolt'), bB = bondOf(s, 'sepia');
+        const fl = (s && s.flags) || {};
+        const sc = !!(fl['scene:cx_gray_color'] || (s && s.castSeen && s.castSeen.cx_gray_color));
+        if ((bA >= 3 && bB >= 3 && bA + bB >= 6) || (sc && bA + bB >= 4)) return 'resonance';
+        if (evtDone(s, 'bolt_sepia') || sc || (bA >= 2 && bB >= 2)) return 'trust';
+        if (bA + bB >= 2 || (isMet(s, 'bolt') && isMet(s, 'sepia'))) return 'wary';
+        return 'tension';
+      },
+    },
+  ];
+
+  const ALL_PAIRS = PAIRS.concat(EXTRA_PAIRS);
+  const ALL_PAIR_MAP = {};
+  ALL_PAIRS.forEach((p) => { ALL_PAIR_MAP[p.id] = p; });
+
+  /* ───────── 21인 2링 섹터 배치 (내곽 핵심 7인 R=148 + 외곽 14인 RX=370, RY=224) ───────── */
+  const ALL_NODES = [
+    /* 내곽 링 (핵심 동행 · 멘토 7인, R=148, r=22) */
+    { id: 'serin',    ring: 'inner', r: 22, angle: -82,  filterCat: 'dawn',    group: 'core',    role: '세 번째 그릇',     region: '천휘' },
+    { id: 'evelyn',   ring: 'inner', r: 22, angle: -28,  filterCat: 'dawn',    group: 'major',   role: '약초꾼 할머니',    region: '그린' },
+    { id: 'volkan',   ring: 'inner', r: 22, angle: 24,   filterCat: 'dawn',    group: 'major',   role: '불꽃 대장장이',    region: '레드' },
+    { id: 'toria',    ring: 'inner', r: 22, angle: 76,   filterCat: 'dawn',    group: 'major',   role: '하늘다람쥐 단짝',  region: '그린' },
+    { id: 'noah',     ring: 'inner', r: 22, angle: 128,  filterCat: 'dawn',    group: 'major',   role: '빛바램병 소년',    region: '그린' },
+    { id: 'lea',      ring: 'inner', r: 22, angle: 176,  filterCat: 'dawn',    group: 'major',   role: '새벽단 단장',      region: '레드' },
+    { id: 'cassian',  ring: 'inner', r: 22, angle: -134, filterCat: 'order',   group: 'major',   role: '카이론의 제자',    region: '블루' },
+    /* 외곽 타원 링 (조력자 · 기사단 · 사천왕 · 적대 세력 14인, RX=370, RY=224, r=20) */
+    { id: 'kairon',   ring: 'outer', r: 20, angle: -102, filterCat: 'hostile', group: 'core',    role: '이리스의 패자',    region: '천휘' },
+    { id: 'graus',    ring: 'outer', r: 20, angle: -126, filterCat: 'hostile', group: 'faction', role: '기사단 부단장',    region: '왕성' },
+    { id: 'lumie',    ring: 'outer', r: 20, angle: -152, filterCat: 'hostile', group: 'major',   role: '하양의 사천왕',    region: '화이트' },
+    { id: 'rud',      ring: 'outer', r: 20, angle: -176, filterCat: 'order',   group: 'faction', role: '기사단 견습',      region: '레드' },
+    { id: 'vera',     ring: 'outer', r: 20, angle: 158,  filterCat: 'dawn',    group: 'faction', role: '라벤더원 교수',    region: '퍼플' },
+    { id: 'viola',    ring: 'outer', r: 20, angle: 134,  filterCat: 'dawn',    group: 'major',   role: '라벤더 학원 수석', region: '퍼플' },
+    { id: 'luce',     ring: 'outer', r: 20, angle: 110,  filterCat: 'dawn',    group: 'major',   role: '등대지기 소녀',    region: '블루' },
+    { id: 'lyra',     ring: 'outer', r: 20, angle: 84,   filterCat: 'dawn',    group: 'major',   role: '떠돌이 음유시인',  region: '블랙' },
+    { id: 'nocturne', ring: 'outer', r: 20, angle: 58,   filterCat: 'hostile', group: 'major',   role: '검정의 사천왕',    region: '블랙' },
+    { id: 'midnight', ring: 'outer', r: 20, angle: 34,   filterCat: 'dawn',    group: 'major',   role: '밤의 정보상',      region: '블랙' },
+    { id: 'bolt',     ring: 'outer', r: 20, angle: 10,   filterCat: 'dawn',    group: 'support', role: '회색의 기공사',    region: '그레이', alias: 'volt' },
+    { id: 'pika',     ring: 'outer', r: 20, angle: -16,  filterCat: 'dawn',    group: 'faction', role: '그늘 참새단 두목', region: '옐로' },
+    { id: 'goldy',    ring: 'outer', r: 20, angle: -42,  filterCat: 'hostile', group: 'faction', role: '노랑의 사천왕',    region: '옐로' },
+    { id: 'yana',     ring: 'outer', r: 20, angle: -66,  filterCat: 'dawn',    group: 'faction', role: '모래바다 길잡이',  region: '옐로' },
+  ];
+  const ALL_NODE_MAP = {};
+  ALL_NODES.forEach((n) => { ALL_NODE_MAP[n.id] = n; });
+
   /* ───────── 공개 계산 API ───────── */
   function stateOf(s, pairId) {
     s = s || S() || {};
-    const p = PAIR_MAP[pairId];
+    const p = ALL_PAIR_MAP[pairId];
     if (!p) return 'tension';
     return p.evalState(s);
   }
@@ -668,9 +1015,15 @@
     for (const p of PAIRS) out[p.id] = p.evalState(s);
     return out;
   }
+  function allPairStates(s) {
+    s = s || S() || {};
+    const out = {};
+    for (const p of ALL_PAIRS) out[p.id] = p.evalState(s);
+    return out;
+  }
   function pairInfo(s, pairId) {
     s = s || S() || {};
-    const p = PAIR_MAP[pairId];
+    const p = ALL_PAIR_MAP[pairId];
     if (!p) return null;
     const st = p.evalState(s);
     const meta = STATE_META[st] || STATE_META.tension;
@@ -682,6 +1035,7 @@
       unlocked: st === 'trust' || st === 'resonance',
       activeEffect: st === 'resonance' ? p.resEff : st === 'trust' ? p.trustEff : '미활성 — ' + p.shortEff,
       desc: st === 'resonance' ? p.resDesc : st === 'trust' ? p.trustDesc : st === 'wary' ? p.waryDesc : p.tensionDesc,
+      history: p.history || p.tensionDesc,
       condText: p.condText, hint: p.hint, region: p.region, npcName: p.npcName,
       progress: pairProgress(s, p.id),
       quotes: pairQuotesOf(p.id, st),
@@ -697,16 +1051,15 @@
   }
   function pairProgress(s, pairId) {
     s = s || S() || {};
-    const p = PAIR_MAP[pairId];
+    const p = ALL_PAIR_MAP[pairId];
     if (!p) return { stage: 0, pct: 0, nextText: '' };
     const st = p.evalState(s);
-    const meta = STATE_META[st] || STATE_META.tension;
     const bA = bondOf(s, p.a), bB = bondOf(s, p.b), sum = bA + bB;
     const ev = evtDone(s, p.id);
     if (st === 'resonance') return { stage: 3, pct: 100, nextText: '최고 단계 「공명 · 동맹」 달성' };
     if (st === 'trust') {
       const pct = Math.min(96, 66 + Math.round((Math.min(6, sum) / 6) * 20) + (ev ? 10 : 0));
-      return { stage: 2, pct, nextText: '다음: 공명 — 합산 인연 ' + Math.min(6, sum) + '/6' + (ev ? ' (중재 완료)' : ' · 중재 NPC 대화') };
+      return { stage: 2, pct, nextText: '다음: 공명 — 합산 인연 ' + Math.min(6, sum) + '/6' + (ev ? ' (중재 완료)' : ' · 중재 또는 심화 대화') };
     }
     if (st === 'wary') {
       const pct = Math.min(64, 34 + Math.round((Math.min(4, sum) / 4) * 24));
@@ -1278,85 +1631,354 @@
   }
   buildMediationNpcs();
 
-  /* ───────── 초상세 인터랙티브 관계도 UI (renderTab) ───────── */
+  /* ───────── 초상세 인터랙티브 관계도 UI (rev p7 · Fog-of-War · 2링 · 장애물 회피 베지어) ───────── */
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  const CX = 410, CY = 256, RX = 314, RY = 190;
+  const VB_W = 920, VB_H = 560;
+  const CX = 460, CY = 280, HERO_R = 34;
+  const INNER_R = 148, OUTER_RX = 370, OUTER_RY = 224;
+  const TRIM_GAP = 7;
+  const OBS_PAD = 14;
+
   let selectedNodeId = 'hero';
   let selectedPairId = null;
   let activeFilter = 'all';
+  let activeInspectorTab = 'profile';
+  let hoveredNodeId = null;
+  let hoveredPairId = null;
 
   const FILTERS = [
-    { id: 'all',       label: '전체' },
-    { id: 'companion', label: '동료 인연' },
-    { id: 'faction',   label: '세력·사천왕' },
-    { id: 'active',    label: '활성 시너지' },
-    { id: 'conflict',  label: '갈등·미해결' },
+    { id: 'all',      label: '전체' },
+    { id: 'dawn',     label: '여명·동료' },
+    { id: 'order',    label: '질서·기사단' },
+    { id: 'hostile',  label: '사천왕·적대' },
+    { id: 'conflict', label: '갈등 중' },
+    { id: 'resolved', label: '해결됨' },
   ];
 
+  const INSPECTOR_TABS = [
+    { id: 'profile',   label: '인물 프로필' },
+    { id: 'links',     label: '얽힌 인연망' },
+    { id: 'chronicle', label: '관계 연대기' },
+  ];
+
+  function nodePosOf(n) {
+    const rad = (n.angle * Math.PI) / 180;
+    if (n.ring === 'inner') {
+      return {
+        x: Math.round(CX + Math.cos(rad) * INNER_R),
+        y: Math.round(CY + Math.sin(rad) * INNER_R),
+        r: n.r || 22,
+      };
+    }
+    return {
+      x: Math.round(CX + Math.cos(rad) * OUTER_RX),
+      y: Math.round(CY + Math.sin(rad) * OUTER_RY),
+      r: n.r || 20,
+    };
+  }
+
+  function quadPt(p0x, p0y, cx, cy, p1x, p1y, t) {
+    const u = 1 - t;
+    return {
+      x: u * u * p0x + 2 * u * t * cx + t * t * p1x,
+      y: u * u * p0y + 2 * u * t * cy + t * t * p1y,
+    };
+  }
+
+  function trimSegment(x0, y0, r0, x1, y1, r1, gap) {
+    const dx = x1 - x0, dy = y1 - y0;
+    const len = Math.max(0.001, Math.hypot(dx, dy));
+    const ux = dx / len, uy = dy / len;
+    const maxTotal = Math.max(0, len - 4);
+    let d0 = r0 + gap, d1 = r1 + gap;
+    if (d0 + d1 > maxTotal) {
+      const k = maxTotal / Math.max(0.001, d0 + d1);
+      d0 *= k;
+      d1 *= k;
+    }
+    return {
+      x1: Math.round((x0 + ux * d0) * 10) / 10,
+      y1: Math.round((y0 + uy * d0) * 10) / 10,
+      x2: Math.round((x1 - ux * d1) * 10) / 10,
+      y2: Math.round((y1 - uy * d1) * 10) / 10,
+    };
+  }
+
+  function trimBezierEnds(p1, p2, cx, cy, r1, r2) {
+    const t1x = cx - p1.x, t1y = cy - p1.y;
+    const t2x = cx - p2.x, t2y = cy - p2.y;
+    const l1 = Math.hypot(t1x, t1y);
+    const l2 = Math.hypot(t2x, t2y);
+    const fdx = p2.x - p1.x, fdy = p2.y - p1.y;
+    const flen = Math.max(0.001, Math.hypot(fdx, fdy));
+    const ux1 = l1 > 1 ? t1x / l1 : fdx / flen;
+    const uy1 = l1 > 1 ? t1y / l1 : fdy / flen;
+    const ux2 = l2 > 1 ? t2x / l2 : -fdx / flen;
+    const uy2 = l2 > 1 ? t2y / l2 : -fdy / flen;
+
+    const maxTotal = Math.max(0, flen - 4);
+    let d1 = r1 + TRIM_GAP, d2 = r2 + TRIM_GAP;
+    if (d1 + d2 > maxTotal && l1 > 1 && l2 > 1) {
+      const k = maxTotal / Math.max(0.001, d1 + d2);
+      d1 = Math.max(r1 + 2, d1 * k);
+      d2 = Math.max(r2 + 2, d2 * k);
+    }
+    return {
+      x1: Math.round((p1.x + ux1 * d1) * 10) / 10,
+      y1: Math.round((p1.y + uy1 * d1) * 10) / 10,
+      x2: Math.round((p2.x + ux2 * d2) * 10) / 10,
+      y2: Math.round((p2.y + uy2 * d2) * 10) / 10,
+    };
+  }
+
+  /* 장애물 회피 베지어 라우터 (주인공 및 제3 표시 노드 원 r+14px 검사) */
+  function routePairCurve(p1, p2, obstacles, heroPos) {
+    const r1 = p1 && p1.r != null ? p1.r : 20;
+    const r2 = p2 && p2.r != null ? p2.r : 20;
+    const hc = heroPos || { x: CX, y: CY, r: HERO_R };
+    const hr = hc.r != null ? hc.r : HERO_R;
+
+    const dx = p2.x - p1.x, dy = p2.y - p1.y;
+    const len = Math.max(1, Math.hypot(dx, dy));
+    const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+    let nx = -dy / len, ny = dx / len;
+
+    // 기본 부호가 중앙 주인공 바깥쪽을 향하도록 설정
+    const vx = mx - hc.x, vy = my - hc.y;
+    if (vx * nx + vy * ny < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+
+    // 검사할 장애물 목록 (양 끝점 제외)
+    const obsList = [];
+    const samePt = (a, b) => (a && b && ((a.id && b.id && a.id === b.id) || Math.hypot(a.x - b.x, a.y - b.y) < 4));
+    if (hc && !samePt(hc, p1) && !samePt(hc, p2)) {
+      obsList.push({ x: hc.x, y: hc.y, r: hr });
+    }
+    if (Array.isArray(obstacles)) {
+      for (const o of obstacles) {
+        if (!o || samePt(o, p1) || samePt(o, p2)) continue;
+        obsList.push({ x: o.x, y: o.y, r: o.r != null ? o.r : 20 });
+      }
+    }
+
+    // 바깥쪽 완만한 곡선부터 점차 강하게, 반대 부호도 비교
+    const bends = [0.16, 0.28, 0.42, 0.56, 0.72, 0.90, -0.18, -0.32, -0.48, -0.66, -0.84, 1.12, -1.12, 0.06];
+    let best = null;
+
+    for (let i = 0; i < bends.length; i++) {
+      const b = bends[i];
+      const maxOff = Math.min(240, Math.max(46, len * Math.abs(b)));
+      const off = maxOff * (b >= 0 ? 1 : -1);
+      const rawCx = mx + nx * off;
+      const rawCy = my + ny * off;
+      const cx = Math.round(Math.max(24, Math.min(VB_W - 24, rawCx)) * 10) / 10;
+      const cy = Math.round(Math.max(24, Math.min(VB_H - 24, rawCy)) * 10) / 10;
+
+      const ends = trimBezierEnds(p1, p2, cx, cy, r1, r2);
+      // 9개 샘플점(t = 0.1 .. 0.9) 충돌 검사
+      let collisionCount = 0;
+      let oobCount = 0;
+      let penSum = 0;
+      for (let k = 1; k <= 9; k++) {
+        const pt = quadPt(ends.x1, ends.y1, cx, cy, ends.x2, ends.y2, k / 10);
+        if (pt.x < 16 || pt.x > VB_W - 16 || pt.y < 16 || pt.y > VB_H - 16) oobCount++;
+        for (let j = 0; j < obsList.length; j++) {
+          const ob = obsList[j];
+          const lim = ob.r + OBS_PAD;
+          const dist = Math.hypot(pt.x - ob.x, pt.y - ob.y);
+          if (dist < lim) {
+            collisionCount++;
+            penSum += (lim - dist);
+          }
+        }
+      }
+
+      const mid = quadPt(ends.x1, ends.y1, cx, cy, ends.x2, ends.y2, 0.5);
+      const score = collisionCount * 10000 + oobCount * 1200 + penSum * 20 + Math.abs(b) * 18 + (b < 0 ? 6 : 0);
+
+      if (!best || score < best.score) {
+        best = {
+          d: 'M ' + ends.x1 + ' ' + ends.y1 + ' Q ' + cx + ' ' + cy + ' ' + ends.x2 + ' ' + ends.y2,
+          x1: ends.x1, y1: ends.y1,
+          x2: ends.x2, y2: ends.y2,
+          cx, cy,
+          lx: Math.round(mid.x * 10) / 10,
+          ly: Math.round(mid.y * 10) / 10,
+          collisionCount,
+          score,
+        };
+      }
+      if (collisionCount === 0 && oobCount === 0 && i === 0) break;
+    }
+
+    return {
+      d: best.d,
+      x1: best.x1, y1: best.y1,
+      x2: best.x2, y2: best.y2,
+      cx: best.cx, cy: best.cy,
+      lx: best.lx, ly: best.ly,
+      collisionCount: best.collisionCount,
+    };
+  }
+
+  /* 현재 세이브 기준 Fog-of-War가 적용된 표시 그래프 반환 (QA 검증 및 렌더링 공용) */
+  function visibleGraph(s) {
+    s = s || S() || {};
+    const heroNm = (s && s.name) || '아린';
+    const hero = { id: 'hero', x: CX, y: CY, r: HERO_R, name: heroNm };
+    const states = allPairStates(s);
+    const nodes = [];
+    const visMap = {};
+
+    for (const n of ALL_NODES) {
+      if (!isMet(s, n.id)) continue;
+      const p = nodePosOf(n);
+      const info = castInfo(n.id);
+      const bv = bondOf(s, n.id);
+      const spoke = trimSegment(CX, CY, HERO_R, p.x, p.y, p.r, TRIM_GAP);
+      const item = {
+        id: n.id,
+        x: p.x,
+        y: p.y,
+        r: p.r,
+        ring: n.ring,
+        angle: n.angle,
+        filterCat: n.filterCat || (CHAR_META[n.id] && CHAR_META[n.id].filterCat) || 'dawn',
+        role: n.role,
+        region: n.region,
+        name: info.name,
+        color: info.color || '#f0cc6e',
+        bond: bv,
+        spokeX1: spoke.x1,
+        spokeY1: spoke.y1,
+        spokeX2: spoke.x2,
+        spokeY2: spoke.y2,
+        spokeD: 'M ' + spoke.x1 + ' ' + spoke.y1 + ' L ' + spoke.x2 + ' ' + spoke.y2,
+      };
+      nodes.push(item);
+      visMap[n.id] = item;
+    }
+
+    const edges = [];
+    for (const pair of ALL_PAIRS) {
+      const idA = aliasId(pair.a), idB = aliasId(pair.b);
+      if (!isMet(s, idA) || !isMet(s, idB)) continue;
+      const nA = visMap[idA], nB = visMap[idB];
+      if (!nA || !nB) continue; // ALL_NODES 밖 인물은 SVG 고아 선 방지
+      const obs = nodes.filter((nd) => nd.id !== idA && nd.id !== idB);
+      const geom = routePairCurve(nA, nB, obs, hero);
+      const st = states[pair.id] || 'tension';
+      edges.push({
+        id: pair.id,
+        a: idA,
+        b: idB,
+        title: pair.title,
+        state: st,
+        d: geom.d,
+        x1: geom.x1, y1: geom.y1,
+        x2: geom.x2, y2: geom.y2,
+        cx: geom.cx, cy: geom.cy,
+        lx: geom.lx, ly: geom.ly,
+        collisionCount: geom.collisionCount,
+      });
+    }
+
+    return {
+      nodes,
+      edges,
+      hero,
+      metCount: nodes.length,
+      totalNodes: ALL_NODES.length,
+      edgeCount: edges.length,
+      totalEdges: ALL_PAIRS.length,
+    };
+  }
+
   function injectStyle() {
-    if (typeof document === 'undefined' || !document.head || document.getElementById('relweb-style-p5')) return;
-    const old = document.getElementById('relweb-style');
-    if (old && old.remove) old.remove();
+    if (typeof document === 'undefined' || !document.head || document.getElementById('relweb-style-p7')) return;
+    ['relweb-style', 'relweb-style-p5'].forEach((oid) => {
+      const old = document.getElementById(oid);
+      if (old && old.remove) old.remove();
+    });
     const st = document.createElement('style');
-    st.id = 'relweb-style-p5';
+    st.id = 'relweb-style-p7';
     st.textContent = [
       '.rw-root{display:flex;flex-direction:column;gap:12px;color:#f4ecdc;}',
-      '.rw-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:11px 15px;border-radius:12px;background:linear-gradient(135deg,rgba(28,21,46,0.94),rgba(12,9,22,0.96));box-shadow:inset 0 0 0 1px rgba(240,204,110,0.32);}',
-      '.rw-head-title b{display:block;font-size:15.5px;color:#f5d57c;letter-spacing:0.06em;font-weight:normal;}',
-      '.rw-head-title small{display:block;font-size:11.5px;color:#b2a7c8;margin-top:2px;}',
+      '.rw-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-radius:12px;background:linear-gradient(135deg,rgba(28,21,46,0.95),rgba(12,9,22,0.97));box-shadow:inset 0 0 0 1px rgba(240,204,110,0.34);}',
+      '.rw-head-title b{display:block;font-size:16px;color:#f5d57c;letter-spacing:0.06em;font-weight:normal;}',
+      '.rw-head-title small{display:block;font-size:12px;color:#b8aec8;margin-top:2px;}',
       '.rw-stats{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}',
-      '.rw-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:11px;background:rgba(0,0,0,0.38);box-shadow:inset 0 0 0 1px rgba(240,204,110,0.24);color:#ece2cf;white-space:nowrap;}',
+      '.rw-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:11.5px;background:rgba(0,0,0,0.38);box-shadow:inset 0 0 0 1px rgba(240,204,110,0.24);color:#ece2cf;white-space:nowrap;}',
       '.rw-dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none;}',
+      '.rw-legend-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:8px 14px;border-radius:10px;background:rgba(14,10,24,0.86);box-shadow:inset 0 0 0 1px rgba(240,204,110,0.2);font-size:11.5px;color:#d6cde6;}',
+      '.rw-leg-item{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}',
+      '.rw-leg-sw{width:24px;height:0;display:inline-block;border-top:2.4px solid #f0cc6e;}',
+      '.rw-leg-sw.dash{border-top-style:dashed;}',
+      '.rw-leg-sw.dot{border-top-style:dotted;}',
+      '.rw-leg-sw.glow{box-shadow:0 0 7px #6fd8ff;}',
+      '.rw-leg-sw.tier{height:4px;border-top:0;border-radius:3px;background:linear-gradient(90deg,rgba(200,190,220,0.45),#f0cc6e,#6fd8ff);}',
       '.rw-filters{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}',
-      '.rw-fbtn{border:0;cursor:pointer;padding:6px 12px;border-radius:999px;font-family:inherit;font-size:12px;color:#c9bfd8;background:rgba(255,255,255,0.04);box-shadow:inset 0 0 0 1px rgba(240,204,110,0.2);transition:all .14s ease;}',
-      '.rw-fbtn:hover{color:#fff4d8;background:rgba(240,204,110,0.1);}',
+      '.rw-fbtn{border:0;cursor:pointer;padding:6px 13px;border-radius:999px;font-family:inherit;font-size:12.5px;color:#c9bfd8;background:rgba(255,255,255,0.045);box-shadow:inset 0 0 0 1px rgba(240,204,110,0.22);transition:all .14s ease;}',
+      '.rw-fbtn:hover{color:#fff4d8;background:rgba(240,204,110,0.12);}',
       '.rw-fbtn.on{color:#161006;background:linear-gradient(180deg,#fff0b8,#f0cc6e);box-shadow:0 0 12px rgba(240,204,110,0.38);}',
-      '.rw-graph-wrap{position:relative;border-radius:14px;overflow:hidden;padding:8px;background:radial-gradient(ellipse at 50% 48%,#20173a 0%,#0d0919 64%,#06040c 100%);box-shadow:inset 0 0 0 1px rgba(240,204,110,0.36),0 12px 30px rgba(0,0,0,0.54);}',
-      '.rw-svg{display:block;width:100%;height:auto;max-height:510px;user-select:none;}',
+      '.rw-graph-wrap{position:relative;border-radius:14px;overflow:hidden;padding:8px;background:radial-gradient(ellipse at 50% 48%,#22183f 0%,#0d0919 64%,#06040c 100%);box-shadow:inset 0 0 0 1px rgba(240,204,110,0.36),0 12px 30px rgba(0,0,0,0.54);}',
+      '.rw-svg{display:block;width:100%;height:auto;max-height:560px;user-select:none;}',
       '.rw-node,.rw-edge-hit{cursor:pointer;outline:none;}',
       '.rw-node:focus-visible .rw-ring-sel{opacity:1!important;}',
       '.rw-node:hover .rw-node-halo{opacity:0.95;}',
       '.rw-edge-res{animation:rwPulse 2.6s ease-in-out infinite;}',
-      '@keyframes rwPulse{0%,100%{stroke-opacity:0.86;}50%{stroke-opacity:1;filter:drop-shadow(0 0 5px #6fd8ff);}}',
+      '@keyframes rwPulse{0%,100%{stroke-opacity:0.88;}50%{stroke-opacity:1;filter:drop-shadow(0 0 5px #6fd8ff);}}',
+      '.rw-empty{margin:4px 6px 6px;padding:18px 20px;border-radius:12px;text-align:center;background:linear-gradient(180deg,rgba(26,19,44,0.92),rgba(12,9,22,0.94));box-shadow:inset 0 0 0 1px rgba(240,204,110,0.28);display:flex;flex-direction:column;gap:6px;align-items:center;}',
+      '.rw-empty b{font-weight:normal;font-size:15px;color:#f5d57c;}',
+      '.rw-empty p{margin:0;font-size:13px;color:#d6cde6;line-height:1.55;}',
+      '.rw-empty small{font-size:11.5px;color:#a99fc2;}',
       '.rw-detail{border-radius:13px;padding:15px 17px;background:linear-gradient(180deg,rgba(26,19,44,0.96),rgba(13,10,24,0.98));box-shadow:inset 0 0 0 1px rgba(240,204,110,0.34),0 8px 22px rgba(0,0,0,0.4);display:flex;flex-direction:column;gap:12px;}',
+      '.rw-subtabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid rgba(240,204,110,0.2);padding-bottom:8px;}',
+      '.rw-stab{border:0;cursor:pointer;padding:6px 14px;border-radius:9px;font-family:inherit;font-size:12.5px;color:#c9bfd8;background:rgba(255,255,255,0.04);box-shadow:inset 0 0 0 1px rgba(240,204,110,0.18);transition:all .14s ease;}',
+      '.rw-stab:hover{color:#fff4d8;background:rgba(240,204,110,0.1);}',
+      '.rw-stab.on{color:#161006;background:linear-gradient(180deg,#ffefb4,#e8c058);box-shadow:0 0 10px rgba(240,204,110,0.32);}',
       '.rw-det-top{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;}',
-      '.rw-det-face{flex:none;width:100px;height:100px;border-radius:14px;background:radial-gradient(circle at 50% 35%,rgba(80,66,110,0.36),rgba(6,4,12,0.88));box-shadow:inset 0 0 0 1.8px rgba(240,204,110,0.48),0 6px 14px rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;overflow:hidden;}',
+      '.rw-det-face{flex:none;width:100px;height:100px;border-radius:14px;background:radial-gradient(circle at 50% 35%,rgba(80,66,110,0.38),rgba(6,4,12,0.88));box-shadow:inset 0 0 0 1.8px rgba(240,204,110,0.48),0 6px 14px rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;overflow:hidden;}',
       '.rw-det-face canvas{width:96px;height:96px;image-rendering:pixelated;display:block;}',
       '.rw-det-meta{flex:1;min-width:220px;display:flex;flex-direction:column;gap:5px;}',
-      '.rw-det-name{font-size:16.5px;color:#fff4d8;display:flex;align-items:center;flex-wrap:wrap;gap:7px;}',
-      '.rw-det-sub{font-size:12.5px;color:#c2b8d6;line-height:1.52;}',
-      '.rw-det-tags{display:flex;flex-wrap:wrap;gap:5px;font-size:11px;color:#d6c9ea;}',
-      '.rw-det-tag{padding:2px 8px;border-radius:6px;background:rgba(255,255,255,0.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.12);}',
-      '.rw-det-boon{font-size:12px;color:#f2d27a;line-height:1.5;}',
-      '.rw-quote-box{padding:9px 12px;border-radius:10px;background:rgba(240,204,110,0.06);border-left:3px solid #f0cc6e;font-size:12.5px;color:#fff4e0;line-height:1.55;}',
-      '.rw-quote-box small{display:block;font-size:10.5px;color:#d6b974;margin-bottom:2px;}',
+      '.rw-det-name{font-size:17px;color:#fff4d8;display:flex;align-items:center;flex-wrap:wrap;gap:7px;}',
+      '.rw-det-sub{font-size:13px;color:#cfc5e2;line-height:1.58;}',
+      '.rw-det-tags{display:flex;flex-wrap:wrap;gap:5px;font-size:11.5px;color:#dfd4f0;}',
+      '.rw-det-tag{padding:2px 8px;border-radius:6px;background:rgba(255,255,255,0.055);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.13);}',
+      '.rw-det-boon{font-size:12.5px;color:#f2d27a;line-height:1.5;}',
+      '.rw-quote-box{padding:10px 13px;border-radius:10px;background:rgba(240,204,110,0.06);border-left:3px solid #f0cc6e;font-size:13px;color:#fff4e0;line-height:1.58;}',
+      '.rw-quote-box small{display:block;font-size:11px;color:#d6b974;margin-bottom:3px;}',
       '.rw-pbar{position:relative;height:7px;border-radius:5px;background:rgba(0,0,0,0.55);box-shadow:inset 0 0 0 1px rgba(240,204,110,0.22);overflow:hidden;margin-top:4px;}',
       '.rw-pbar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;transition:width .2s ease;}',
-      '.rw-det-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;}',
-      '.rw-subbox{padding:10px 12px;border-radius:10px;background:rgba(0,0,0,0.3);box-shadow:inset 0 0 0 1px rgba(240,204,110,0.18);font-size:12px;line-height:1.55;display:flex;flex-direction:column;gap:6px;}',
-      '.rw-subbox h5{margin:0;font-size:11.5px;font-weight:normal;letter-spacing:0.06em;color:#e0c376;}',
-      '.rw-pair-row{padding:8px 9px;border-radius:9px;background:rgba(255,255,255,0.03);box-shadow:inset 0 0 0 1px rgba(240,204,110,0.14);display:flex;flex-direction:column;gap:4px;}',
+      '.rw-det-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;}',
+      '.rw-subbox{padding:11px 13px;border-radius:10px;background:rgba(0,0,0,0.32);box-shadow:inset 0 0 0 1px rgba(240,204,110,0.18);font-size:12.5px;line-height:1.58;display:flex;flex-direction:column;gap:6px;}',
+      '.rw-subbox h5{margin:0;font-size:12px;font-weight:normal;letter-spacing:0.06em;color:#e4c778;}',
+      '.rw-pair-row{padding:9px 10px;border-radius:9px;background:rgba(255,255,255,0.035);box-shadow:inset 0 0 0 1px rgba(240,204,110,0.16);display:flex;flex-direction:column;gap:5px;}',
       '.rw-pair-row-h{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;}',
-      '.rw-badge-btn{border:0;cursor:pointer;padding:3px 9px;border-radius:999px;font-size:11px;color:#f4ecdc;font-family:inherit;display:inline-flex;align-items:center;gap:5px;transition:transform .12s ease,filter .12s ease;}',
+      '.rw-badge-btn{border:0;cursor:pointer;padding:4px 10px;border-radius:999px;font-size:11.5px;color:#f4ecdc;font-family:inherit;display:inline-flex;align-items:center;gap:5px;transition:transform .12s ease,filter .12s ease;}',
       '.rw-badge-btn:hover{transform:translateY(-1px);filter:brightness(1.12);}',
       '.rw-focus-duo{display:grid;grid-template-columns:100px 1fr 100px;gap:14px;align-items:center;}',
       '.rw-focus-mid{text-align:center;display:flex;flex-direction:column;gap:5px;align-items:center;}',
-      '.rw-focus-mid b{font-weight:normal;font-size:16px;color:#fff4d8;}',
-      '.rw-legend{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;font-size:11px;color:#c2b8d4;padding-top:4px;}',
-      '.rw-scene-chip{padding:5px 8px;border-radius:8px;background:rgba(255,255,255,0.03);box-shadow:inset 0 0 0 1px rgba(240,204,110,0.18);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;}',
-      '.rw-scene-chip.done{background:rgba(111,216,255,0.08);box-shadow:inset 0 0 0 1px rgba(111,216,255,0.42);}',
-      '.rw-pairs-title{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#f0cc6e;letter-spacing:0.06em;margin-top:4px;}',
+      '.rw-focus-mid b{font-weight:normal;font-size:16.5px;color:#fff4d8;}',
+      '.rw-scene-chip{padding:6px 9px;border-radius:8px;background:rgba(255,255,255,0.035);box-shadow:inset 0 0 0 1px rgba(240,204,110,0.18);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;}',
+      '.rw-scene-chip.done{background:rgba(111,216,255,0.09);box-shadow:inset 0 0 0 1px rgba(111,216,255,0.44);}',
+      '.rw-chr-item{padding:8px 10px;border-radius:8px;background:rgba(255,255,255,0.03);border-left:2.5px solid #f0cc6e;display:flex;flex-direction:column;gap:3px;}',
+      '.rw-chr-item b{font-weight:normal;color:#fff2d0;font-size:12.5px;}',
+      '.rw-chr-item small{color:#b8aec8;font-size:11.5px;line-height:1.45;}',
+      '.rw-pairs-title{display:flex;align-items:center;gap:8px;font-size:13px;color:#f0cc6e;letter-spacing:0.06em;margin-top:4px;}',
       '.rw-pairs-title::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(240,204,110,0.4),transparent);}',
-      '.rw-pairs{display:grid;grid-template-columns:repeat(auto-fit,minmax(275px,1fr));gap:9px;}',
-      '.rw-pcard{padding:11px 13px;border-radius:11px;background:linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0.012));box-shadow:inset 0 0 0 1px rgba(240,204,110,0.22);cursor:pointer;transition:transform .12s ease,box-shadow .12s ease;display:flex;flex-direction:column;gap:5px;}',
+      '.rw-pairs{display:grid;grid-template-columns:repeat(auto-fit,minmax(285px,1fr));gap:9px;}',
+      '.rw-pcard{padding:11px 13px;border-radius:11px;background:linear-gradient(180deg,rgba(255,255,255,0.042),rgba(255,255,255,0.014));box-shadow:inset 0 0 0 1px rgba(240,204,110,0.22);cursor:pointer;transition:transform .12s ease,box-shadow .12s ease;display:flex;flex-direction:column;gap:5px;}',
       '.rw-pcard:hover{transform:translateY(-1px);box-shadow:inset 0 0 0 1px rgba(240,204,110,0.52),0 6px 16px rgba(0,0,0,0.36);}',
       '.rw-pcard.active{box-shadow:inset 0 0 0 1.6px rgba(111,216,255,0.72),0 0 16px rgba(111,216,255,0.18);}',
       '.rw-pcard-h{display:flex;align-items:center;justify-content:space-between;gap:8px;}',
-      '.rw-pcard-h b{font-weight:normal;font-size:13.5px;color:#fff6e2;}',
-      '.rw-pcard-names{font-size:11.5px;color:#c8bedc;}',
-      '.rw-pcard-q{font-size:11.5px;color:#efe5d0;background:rgba(0,0,0,0.22);padding:4px 7px;border-radius:6px;line-height:1.45;}',
-      '.rw-pcard-eff{font-size:11.5px;line-height:1.45;}',
-      '.rw-pcard-hint{font-size:11px;color:#d6b974;line-height:1.4;}',
+      '.rw-pcard-h b{font-weight:normal;font-size:14px;color:#fff6e2;}',
+      '.rw-pcard-names{font-size:12px;color:#c8bedc;}',
+      '.rw-pcard-q{font-size:12px;color:#efe5d0;background:rgba(0,0,0,0.24);padding:5px 8px;border-radius:6px;line-height:1.45;}',
+      '.rw-pcard-eff{font-size:12px;line-height:1.45;}',
+      '.rw-pcard-hint{font-size:11.5px;color:#d6b974;line-height:1.4;}',
       '@media (max-width:640px){.rw-pairs{grid-template-columns:1fr;}.rw-focus-duo{grid-template-columns:72px 1fr 72px;gap:8px;}.rw-det-face{width:72px;height:72px;}.rw-det-face canvas{width:68px;height:68px;}}',
     ].join('');
     document.head.appendChild(st);
@@ -1373,23 +1995,7 @@
     if (text != null) el.textContent = String(text);
     return el;
   }
-  function nodePos(n) {
-    const rad = (n.angle * Math.PI) / 180;
-    return { x: Math.round(CX + Math.cos(rad) * RX), y: Math.round(CY + Math.sin(rad) * RY) };
-  }
-  function curveGeom(p1, p2, curve) {
-    const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
-    const dx = p2.x - p1.x, dy = p2.y - p1.y;
-    const len = Math.max(1, Math.hypot(dx, dy));
-    const nx = -dy / len, ny = dx / len;
-    const off = Math.min(86, len * Math.abs(curve || 0.22)) * ((curve || 0.22) >= 0 ? 1 : -1);
-    const cx = Math.round(mx + nx * off);
-    const cy = Math.round(my + ny * off);
-    // 이차 베지어 곡선의 t=0.5 중점 (라벨 알약 위치)
-    const lx = Math.round(0.25 * p1.x + 0.5 * cx + 0.25 * p2.x);
-    const ly = Math.round(0.25 * p1.y + 0.5 * cy + 0.25 * p2.y);
-    return { d: 'M ' + p1.x + ' ' + p1.y + ' Q ' + cx + ' ' + cy + ' ' + p2.x + ' ' + p2.y, lx, ly };
-  }
+
   function portraitDataUrl(id, size) {
     try {
       if (!G.portraits || !G.portraits.draw || typeof document === 'undefined') return null;
@@ -1426,41 +2032,125 @@
     return bv >= 4 ? cm.heroQuotes.high : bv >= 2 ? cm.heroQuotes.mid : cm.heroQuotes.low;
   }
   function scenesForChar(id, s) {
-    if (!G.ensembleScenes || typeof G.ensembleScenes.scenesFor !== 'function') return [];
-    try { return G.ensembleScenes.scenesFor(aliasId(id), s) || []; } catch (_) { return []; }
+    const out = [];
+    const seenIds = new Set();
+    const real = aliasId(id);
+    if (G.ensembleScenes && typeof G.ensembleScenes.scenesFor === 'function') {
+      try {
+        for (const sc of (G.ensembleScenes.scenesFor(real, s) || [])) {
+          if (sc && !seenIds.has(sc.id)) { seenIds.add(sc.id); out.push(sc); }
+        }
+      } catch (_) { /* 안전 무시 */ }
+    }
+    if (G.castLife && typeof G.castLife.scenesFor === 'function') {
+      try {
+        for (const sc of (G.castLife.scenesFor(real, s) || [])) {
+          if (sc && !seenIds.has(sc.id)) { seenIds.add(sc.id); out.push(sc); }
+        }
+      } catch (_) { /* 안전 무시 */ }
+    }
+    return out;
   }
   function allScenesCount(s) {
-    const list = (G.ensembleScenes && G.ensembleScenes.SCENES) || [];
     const fl = (s && s.flags) || {};
-    const done = list.filter((sc) => !!fl['scene:' + sc.id]).length;
-    return { done, total: list.length };
+    const cs = (s && s.castSeen) || {};
+    const listA = (G.ensembleScenes && Array.isArray(G.ensembleScenes.SCENES)) ? G.ensembleScenes.SCENES : [];
+    const listB = (G.castLife && Array.isArray(G.castLife.SCENES)) ? G.castLife.SCENES : [];
+    const seen = new Set();
+    let done = 0, total = 0;
+    for (const sc of listA.concat(listB)) {
+      if (!sc || seen.has(sc.id)) continue;
+      seen.add(sc.id);
+      total++;
+      if (fl['scene:' + sc.id] || cs[sc.id]) done++;
+    }
+    return { done, total };
   }
-  function pairMatchesFilter(pair, state, filterId) {
-    if (filterId === 'all') return true;
-    if (filterId === 'active') return state === 'trust' || state === 'resonance';
-    if (filterId === 'conflict') return state === 'tension' || state === 'wary';
-    const ma = CHAR_META[aliasId(pair.a)], mb = CHAR_META[aliasId(pair.b)];
-    if (filterId === 'companion') return (ma && ma.cat === 'companion') && (mb && mb.cat === 'companion');
-    if (filterId === 'faction') return (ma && ma.cat === 'faction') || (mb && mb.cat === 'faction');
-    return true;
+  function filterCatOfNode(nid) {
+    const real = aliasId(nid);
+    const n = ALL_NODE_MAP[real];
+    if (n && n.filterCat) return n.filterCat;
+    const cm = CHAR_META[real];
+    if (cm && cm.filterCat) return cm.filterCat;
+    return cm && cm.cat === 'faction' ? 'order' : 'dawn';
   }
   function nodeMatchesFilter(nid, s, filterId) {
     if (filterId === 'all' || nid === 'hero') return true;
-    const cm = CHAR_META[aliasId(nid)];
-    if (filterId === 'companion') return !!(cm && cm.cat === 'companion');
-    if (filterId === 'faction') return !!(cm && cm.cat === 'faction');
-    const rel = PAIRS.filter((p) => aliasId(p.a) === aliasId(nid) || aliasId(p.b) === aliasId(nid));
-    if (filterId === 'active') return rel.some((p) => { const st = stateOf(s, p.id); return st === 'trust' || st === 'resonance'; });
+    const real = aliasId(nid);
+    if (filterId === 'dawn' || filterId === 'order' || filterId === 'hostile') {
+      return filterCatOfNode(real) === filterId;
+    }
+    const rel = ALL_PAIRS.filter((p) => (aliasId(p.a) === real || aliasId(p.b) === real) && isMet(s, p.a) && isMet(s, p.b));
+    if (filterId === 'resolved') return rel.some((p) => { const st = stateOf(s, p.id); return st === 'trust' || st === 'resonance'; });
     if (filterId === 'conflict') return rel.some((p) => { const st = stateOf(s, p.id); return st === 'tension' || st === 'wary'; });
     return true;
   }
-  function nodeSummaryText(s, nodeId) {
+  function pairMatchesFilter(pair, state, filterId) {
+    if (filterId === 'all') return true;
+    if (filterId === 'resolved') return state === 'trust' || state === 'resonance';
+    if (filterId === 'conflict') return state === 'tension' || state === 'wary';
+    if (filterId === 'dawn' || filterId === 'order' || filterId === 'hostile') {
+      return filterCatOfNode(pair.a) === filterId || filterCatOfNode(pair.b) === filterId;
+    }
+    return true;
+  }
+  function giftHintFor(nid) {
+    const real = aliasId(nid);
+    const cm = CHAR_META[real] || {};
+    if (G.relReact && typeof G.relReact.getGiftCatalog === 'function') {
+      try {
+        const cat = G.relReact.getGiftCatalog() || [];
+        const favs = cat.filter((g) => Array.isArray(g.favOf) && g.favOf.includes(real)).map((g) => g.name);
+        const likes = cat.filter((g) => Array.isArray(g.likeOf) && g.likeOf.includes(real)).map((g) => g.name);
+        if (favs.length) return '최애: ' + favs.join(', ') + (likes.length ? ' · 호감: ' + likes.slice(0, 3).join(', ') : '');
+        if (likes.length) return '호감: ' + likes.slice(0, 3).join(', ');
+      } catch (_) { /* 폴백 */ }
+    }
+    return cm.giftHint || '정성이 담긴 물건이나 지역 특산품';
+  }
+  function tierInfoFor(s, nid) {
+    const real = aliasId(nid);
+    if (G.relReact && typeof G.relReact.tierOf === 'function') {
+      try { return G.relReact.tierOf(s, real); } catch (_) { /* 폴백 */ }
+    }
+    const bv = bondOf(s, real);
+    const t = bv >= 6 ? 4 : bv >= 4 ? 3 : bv >= 2 ? 2 : isMet(s, real) ? 1 : 0;
+    const labels = ['낯섦', '안면', '신뢰', '깊은 유대', '서약'];
+    const cols = ['#968ea8', '#a4c8ec', '#f0cc6e', '#ff9ec4', '#6fd8ff'];
+    return { tier: t, label: labels[t], bond: bv, color: cols[t], tense: false };
+  }
+  function profileDepthOf(nid) {
+    if (G.castDepth && typeof G.castDepth.profileOf === 'function') {
+      try { return G.castDepth.profileOf(aliasId(nid)) || null; } catch (_) { return null; }
+    }
+    return null;
+  }
+  function chronicleForChar(s, nid) {
+    const list = (s && Array.isArray(s.chronicle)) ? s.chronicle : [];
+    const real = aliasId(nid);
+    const info = castInfo(real);
+    const sn = shortName(real);
+    const relPairIds = ALL_PAIRS
+      .filter((p) => (aliasId(p.a) === real || aliasId(p.b) === real) && isMet(s, p.a) && isMet(s, p.b))
+      .map((p) => p.id);
+    return list.filter((e) => {
+      if (!e) return false;
+      const eid = String(e.id || '');
+      const text = (String(e.title || '') + ' ' + String(e.outcome || '') + ' ' + eid).toLowerCase();
+      if (eid.includes(real) || relPairIds.some((pid) => eid.includes(pid))) return true;
+      if (info.name && text.includes(info.name.toLowerCase())) return true;
+      if (sn && sn.length >= 2 && text.includes(sn.toLowerCase())) return true;
+      return false;
+    });
+  }
+  function nodeSummaryText(s, nodeId, metCount, edgeCount) {
     if (nodeId === 'hero') {
       const ev = endingVars(s);
       const r = (s && s.route) || {};
       const lines = [
         '진영 성향: 새벽 ' + (r.dawn || 0) + ' · 질서 ' + (r.order || 0) + ' · 밤 ' + (r.night || 0),
-        '활성 시너지: ' + ev.trustOrBetterCount + ' / ' + PAIRS.length + '쌍 (공명 ' + ev.resonanceCount + '쌍)',
+        '발견 인연: ' + metCount + ' / ' + ALL_NODES.length + '인 · ' + edgeCount + ' / ' + ALL_PAIRS.length + '쌍',
+        '핵심 시너지: ' + ev.trustOrBetterCount + ' / ' + PAIRS.length + '쌍 (공명 ' + ev.resonanceCount + '쌍)',
       ];
       if (ST.temperamentNote) {
         const tn = ST.temperamentNote(s);
@@ -1469,14 +2159,14 @@
       return lines;
     }
     const bv = bondOf(s, nodeId);
-    const met = metOf(s, nodeId);
+    const met = isMet(s, nodeId);
     const hearts = bv > 0 ? '♥'.repeat(Math.min(5, bv)) + (bv > 5 ? '+' + (bv - 5) : '') : '없음';
     let boon = '';
     if (ST.bondDesc) {
       const raw = ST.bondDesc(aliasId(nodeId), bv);
       if (raw) boon = raw;
     }
-    if (!boon) boon = bv >= 4 ? '[y]인연 ★2 달성[/]' : bv >= 2 ? '[g]인연 ★1 활성[/]' : '[s]대화와 중재로 인연을 깊게 이어 보자.[/]';
+    if (!boon) boon = bv >= 4 ? '[y]인연 ★2 활성[/]' : bv >= 2 ? '[g]인연 ★1 활성[/]' : '[s]대화와 선물, 중재로 인연을 깊게 이어 보자.[/]';
     return { bv, met, hearts, boon };
   }
 
@@ -1484,6 +2174,10 @@
     detEl.innerHTML = '';
     const pi = pairInfo(s, pairId);
     if (!pi) return;
+    if (!isMet(s, pi.a) || !isMet(s, pi.b)) {
+      renderDetailCard(detEl, s, 'hero', onSelectNode, onSelectPair);
+      return;
+    }
     const sm = STATE_META[pi.state] || STATE_META.tension;
     const infoA = castInfo(pi.a), infoB = castInfo(pi.b);
     const prog = pi.progress || pairProgress(s, pairId);
@@ -1499,9 +2193,9 @@
     mid.innerHTML =
       '<span class="rw-pill" style="color:' + sm.color + ';background:' + sm.bg + ';box-shadow:inset 0 0 0 1px ' + sm.border + '">' + esc(sm.label) + '</span>'
       + '<b>' + esc(pi.title) + '</b>'
-      + '<div style="font-size:12px;color:#cfc6e0">' + esc(shortName(pi.a)) + ' (♥' + pi.bondA + ') ↔ ' + esc(shortName(pi.b)) + ' (♥' + pi.bondB + ')</div>'
-      + '<div class="rw-pbar" style="width:100%;max-width:300px"><i style="width:' + prog.pct + '%;background:' + sm.color + '"></i></div>'
-      + '<div style="font-size:11px;color:#b8aec8">' + esc(prog.nextText) + '</div>';
+      + '<div style="font-size:12.5px;color:#cfc6e0">' + esc(shortName(pi.a)) + ' (♥' + pi.bondA + ') ↔ ' + esc(shortName(pi.b)) + ' (♥' + pi.bondB + ')</div>'
+      + '<div class="rw-pbar" style="width:100%;max-width:320px"><i style="width:' + prog.pct + '%;background:' + sm.color + '"></i></div>'
+      + '<div style="font-size:11.5px;color:#b8aec8">' + esc(prog.nextText) + '</div>';
 
     const faceB = document.createElement('div'); faceB.className = 'rw-det-face';
     faceB.style.boxShadow = 'inset 0 0 0 2px ' + (infoB.color || '#f0cc6e');
@@ -1512,33 +2206,34 @@
     duo.appendChild(faceA); duo.appendChild(mid); duo.appendChild(faceB);
     detEl.appendChild(duo);
 
-    const descEl = document.createElement('div'); descEl.className = 'rw-det-sub';
-    descEl.style.textAlign = 'center';
-    descEl.textContent = pi.desc;
-    detEl.appendChild(descEl);
+    const hist = document.createElement('div'); hist.className = 'rw-subbox';
+    hist.innerHTML = '<h5>관계의 역사 · 현재 흐름</h5>'
+      + '<div style="color:#dfd6ec">' + esc(pi.history || '') + '</div>'
+      + '<div style="color:#f4ecdc">' + esc(pi.desc) + '</div>';
+    detEl.appendChild(hist);
 
     const qGrid = document.createElement('div'); qGrid.className = 'rw-det-grid';
     const qa = document.createElement('div'); qa.className = 'rw-quote-box';
     qa.style.borderLeftColor = infoA.color || '#f0cc6e';
-    qa.innerHTML = '<small>' + esc(shortName(pi.a)) + ' → ' + esc(shortName(pi.b)) + '</small>「' + esc(pi.quotes.aToB) + '」';
+    qa.innerHTML = '<small>' + esc(shortName(pi.a)) + ' 속마음 → ' + esc(shortName(pi.b)) + '</small>「' + esc(pi.quotes.aToB) + '」';
     const qb = document.createElement('div'); qb.className = 'rw-quote-box';
     qb.style.borderLeftColor = infoB.color || '#f0cc6e';
-    qb.innerHTML = '<small>' + esc(shortName(pi.b)) + ' → ' + esc(shortName(pi.a)) + '</small>「' + esc(pi.quotes.bToA) + '」';
+    qb.innerHTML = '<small>' + esc(shortName(pi.b)) + ' 속마음 → ' + esc(shortName(pi.a)) + '</small>「' + esc(pi.quotes.bToA) + '」';
     qGrid.appendChild(qa); qGrid.appendChild(qb);
     detEl.appendChild(qGrid);
 
     const footGrid = document.createElement('div'); footGrid.className = 'rw-det-grid';
     const effBox = document.createElement('div'); effBox.className = 'rw-subbox';
-    effBox.innerHTML = '<h5>관계 시너지 · 조건</h5>'
-      + '<div style="color:' + (pi.unlocked ? sm.color : '#e2d8c8') + '"><b>효과:</b> ' + esc(pi.activeEffect) + '</div>'
-      + '<div style="color:#b2a8c8">조건: ' + esc(pi.condText) + '</div>'
-      + '<div style="color:#f0cc6e">' + (pi.state === 'resonance' ? '✦ 최고 공명 상태 달성' : '중재 단서: ' + esc(pi.hint)) + '</div>';
+    effBox.innerHTML = '<h5>해금 · 화해 조건 · 해결 보너스</h5>'
+      + '<div style="color:' + (pi.unlocked ? sm.color : '#e2d8c8') + '"><b>보너스:</b> ' + esc(pi.activeEffect) + '</div>'
+      + '<div style="color:#b8aec8">조건: ' + esc(pi.condText) + '</div>'
+      + '<div style="color:#f0cc6e">' + (pi.state === 'resonance' ? '✦ 최고 공명 상태 달성' : '단서: ' + esc(pi.hint)) + '</div>';
     const navBox = document.createElement('div'); navBox.className = 'rw-subbox';
     navBox.innerHTML = '<h5>연관 인물 · 합동 장면</h5>';
     const btns = document.createElement('div'); btns.className = 'rw-filters';
-    const bA = document.createElement('button'); bA.className = 'rw-badge-btn'; bA.style.background = 'rgba(255,255,255,0.08)'; bA.textContent = shortName(pi.a) + ' 인물 정보';
-    const bB = document.createElement('button'); bB.className = 'rw-badge-btn'; bB.style.background = 'rgba(255,255,255,0.08)'; bB.textContent = shortName(pi.b) + ' 인물 정보';
-    const bBack = document.createElement('button'); bBack.className = 'rw-badge-btn'; bBack.style.background = 'rgba(240,204,110,0.16)'; bBack.textContent = '중심으로';
+    const bA = document.createElement('button'); bA.className = 'rw-badge-btn'; bA.style.background = 'rgba(255,255,255,0.08)'; bA.textContent = shortName(pi.a) + ' 프로필';
+    const bB = document.createElement('button'); bB.className = 'rw-badge-btn'; bB.style.background = 'rgba(255,255,255,0.08)'; bB.textContent = shortName(pi.b) + ' 프로필';
+    const bBack = document.createElement('button'); bBack.className = 'rw-badge-btn'; bBack.style.background = 'rgba(240,204,110,0.16)'; bBack.textContent = '주인공 중심으로';
     if (bA.addEventListener) bA.addEventListener('click', () => onSelectNode(aliasId(pi.a)));
     if (bB.addEventListener) bB.addEventListener('click', () => onSelectNode(aliasId(pi.b)));
     if (bBack.addEventListener) bBack.addEventListener('click', () => { onSelectPair(null); onSelectNode('hero'); });
@@ -1549,7 +2244,7 @@
       shared.forEach((sc) => {
         const chip = document.createElement('div');
         chip.className = 'rw-scene-chip' + (sc.seen ? ' done' : '');
-        chip.innerHTML = '<span>' + (sc.seen ? '✦ ' : '◇ ') + esc(sc.title) + '</span><small style="color:#b2a8c8">' + esc(sc.regionName || sc.region) + '</small>';
+        chip.innerHTML = '<span>' + (sc.seen ? '✦ ' : '◇ ') + esc(sc.title) + '</span><small style="color:#b2a8c8">' + esc(sc.regionName || sc.region || '') + '</small>';
         navBox.appendChild(chip);
       });
     }
@@ -1557,11 +2252,12 @@
     detEl.appendChild(footGrid);
   }
 
-  function renderDetailCard(detEl, s, nodeId, onSelectNode, onSelectPair) {
+  function renderDetailCard(detEl, s, nodeId, onSelectNode, onSelectPair, vg) {
     detEl.innerHTML = '';
-    const states = allStates(s);
+    const metCount = vg ? vg.metCount : ALL_NODES.filter((n) => isMet(s, n.id)).length;
+    const edgeCount = vg ? vg.edgeCount : 0;
 
-    if (nodeId === 'hero') {
+    if (nodeId === 'hero' || !isMet(s, nodeId)) {
       const ev = endingVars(s);
       const heroNm = (s && s.name) || '아린';
       const scSum = allScenesCount(s);
@@ -1571,36 +2267,46 @@
       const meta = document.createElement('div'); meta.className = 'rw-det-meta';
       const nm = document.createElement('div'); nm.className = 'rw-det-name';
       nm.innerHTML = '<b>' + esc(heroNm) + '</b> <span class="rw-pill" style="color:#f0cc6e">중심 인연</span>'
-        + (scSum.total ? '<span class="rw-pill" style="color:#8ae0ff">합동 장면 ' + scSum.done + '/' + scSum.total + '</span>' : '');
+        + '<span class="rw-pill">' + metCount + ' / ' + ALL_NODES.length + '인 · ' + edgeCount + ' / ' + ALL_PAIRS.length + '쌍</span>'
+        + (scSum.total ? '<span class="rw-pill" style="color:#8ae0ff">장면 ' + scSum.done + '/' + scSum.total + '</span>' : '');
       const sub = document.createElement('div'); sub.className = 'rw-det-sub';
-      sub.textContent = '이리스 대륙의 모든 인연이 모여드는 중심. 인물 노드를 누르면 상세 도시에와 비화를, 관계선을 누르면 두 사람의 상호 대사와 진척도를 살펴볼 수 있다.';
+      sub.textContent = metCount === 0
+        ? '아직 인연을 맺은 인물이 없습니다. 대륙을 걸으며 사람들을 만나면 관계도에 한 사람씩 기록됩니다.'
+        : '만난 인물의 노드를 누르면 3개 탭(인물 프로필 · 얽힌 인연망 · 관계 연대기)으로 깊은 기록을 볼 수 있습니다.';
       const boon = document.createElement('div'); boon.className = 'rw-det-boon';
-      boon.textContent = ev.epilogueNote;
+      boon.textContent = metCount === 0 ? '발견 현황: 0 / 21인 · 0 / 20쌍' : ev.epilogueNote;
       meta.appendChild(nm); meta.appendChild(sub); meta.appendChild(boon);
       top.appendChild(face); top.appendChild(meta);
       detEl.appendChild(top);
 
       const grid = document.createElement('div'); grid.className = 'rw-det-grid';
       const b1 = document.createElement('div'); b1.className = 'rw-subbox';
-      b1.innerHTML = '<h5>진영 · 성향 현황</h5>' + nodeSummaryText(s, 'hero').map((t) => '<div>' + esc(t) + '</div>').join('');
+      b1.innerHTML = '<h5>진영 · 발견 현황</h5>' + nodeSummaryText(s, 'hero', metCount, edgeCount).map((t) => '<div>' + esc(t) + '</div>').join('');
       const b2 = document.createElement('div'); b2.className = 'rw-subbox';
-      const syns = activeSynergies(s);
+      const syns = activeSynergies(s).filter((sy) => isMet(s, sy.a) && isMet(s, sy.b));
       b2.innerHTML = '<h5>활성 교차 시너지 (' + syns.length + ' / ' + PAIRS.length + ')</h5>' + (syns.length
         ? syns.map((sy) => '<div style="color:' + (sy.state === 'resonance' ? '#6fd8ff' : '#f0cc6e') + '">◆ ' + esc(sy.title) + ' — ' + esc(sy.effect) + '</div>').join('')
-        : '<div style="color:#9d93b6">아직 활성화된 교차 시너지가 없다. 각 마을 중재자나 합동 장면을 찾아 관계를 이어 보자.</div>');
+        : '<div style="color:#9d93b6">아직 활성화된 교차 시너지가 없습니다. 인연을 맺고 관계의 매듭을 풀어 보세요.</div>');
       grid.appendChild(b1); grid.appendChild(b2);
       detEl.appendChild(grid);
       return;
     }
 
     const nid = aliasId(nodeId);
-    const node = NODES.find((n) => n.id === nid);
+    const node = ALL_NODE_MAP[nid];
     const info = castInfo(nid);
     const cm = CHAR_META[nid] || {};
-    const ns = nodeSummaryText(s, nid);
-    const relatedPairs = PAIRS.filter((p) => aliasId(p.a) === nid || aliasId(p.b) === nid);
+    const dp = profileDepthOf(nid);
+    const ns = nodeSummaryText(s, nid, metCount, edgeCount);
+    const ti = tierInfoFor(s, nid);
+    const rBadge = G.relReact && typeof G.relReact.badgeInfo === 'function' ? G.relReact.badgeInfo(s, nid) : null;
+    const allRelPairs = ALL_PAIRS.filter((p) => aliasId(p.a) === nid || aliasId(p.b) === nid);
+    const metRelPairs = allRelPairs.filter((p) => isMet(s, p.a) && isMet(s, p.b));
+    const hiddenRelCount = allRelPairs.length - metRelPairs.length;
     const scenes = scenesForChar(nid, s);
+    const chrItems = chronicleForChar(s, nid);
 
+    /* 상단 초상화 헤더 */
     const top = document.createElement('div'); top.className = 'rw-det-top';
     const face = document.createElement('div'); face.className = 'rw-det-face';
     face.style.boxShadow = 'inset 0 0 0 2px ' + (info.color || '#f0cc6e');
@@ -1608,103 +2314,179 @@
 
     const meta = document.createElement('div'); meta.className = 'rw-det-meta';
     const nm = document.createElement('div'); nm.className = 'rw-det-name';
+    const titleStr = (dp && dp.title) || (node ? node.role : '');
+    const factionStr = (dp && dp.faction) || cm.faction || '';
     nm.innerHTML = '<b style="color:' + esc(info.color || '#fff4d8') + '">' + esc(info.name) + '</b>'
-      + (cm.faction ? '<span class="rw-pill" style="color:' + esc(cm.factionCol || '#f0cc6e') + '">' + esc(cm.faction) + '</span>' : '')
-      + '<span class="rw-pill">' + esc(node ? node.region : '') + ' · ' + esc(node ? node.role : '') + '</span>'
-      + '<span class="rw-pill" style="color:' + (ns.bv ? '#ff9fb0' : '#9d93b6') + '">인연 ' + esc(ns.hearts) + ' (' + ns.bv + '/5)</span>'
-      + (!ns.met ? '<span class="rw-pill" style="color:#9d93b6">미대면</span>' : '');
+      + (titleStr ? '<span class="rw-pill">' + esc(titleStr) + '</span>' : '')
+      + (factionStr ? '<span class="rw-pill" style="color:' + esc(cm.factionCol || '#f0cc6e') + '">' + esc(factionStr) + '</span>' : '')
+      + '<span class="rw-pill" style="color:' + esc(ti.color) + '">Tier ' + Math.max(1, ti.tier) + ' · ' + esc(ti.label) + '</span>'
+      + (rBadge && rBadge.tense ? '<span class="rw-pill" style="color:#ff8a96">' + esc(rBadge.text) + '</span>' : '')
+      + '<span class="rw-pill" style="color:' + (ns.bv ? '#ff9fb0' : '#9d93b6') + '">♥ ' + ns.bv + '/5</span>';
     const sub = document.createElement('div'); sub.className = 'rw-det-sub';
-    sub.textContent = info.desc || '여정 속에서 마주친 인물.';
-    const tags = document.createElement('div'); tags.className = 'rw-det-tags';
-    const tagList = [];
-    if (cm.hometown) tagList.push('출신: ' + cm.hometown);
-    if (cm.hobby) tagList.push('관심: ' + cm.hobby);
-    if (cm.personality) tagList.push('성격: ' + cm.personality.join(' · '));
-    tags.innerHTML = tagList.map((t) => '<span class="rw-det-tag">' + esc(t) + '</span>').join('');
+    sub.textContent = (dp && dp.background) || info.desc || '여정 속에서 마주친 인물.';
     const pbar = document.createElement('div'); pbar.className = 'rw-pbar';
-    pbar.innerHTML = '<i style="width:' + Math.min(100, Math.round((ns.bv / 5) * 100)) + '%;background:' + esc(info.color || '#f0cc6e') + '"></i>';
-    const boon = document.createElement('div'); boon.className = 'rw-det-boon';
-    boon.innerHTML = fmtMarkup(ns.boon);
-    meta.appendChild(nm); meta.appendChild(sub); if (tagList.length) meta.appendChild(tags); meta.appendChild(pbar); meta.appendChild(boon);
+    pbar.innerHTML = '<i style="width:' + Math.min(100, Math.round((ns.bv / 5) * 100)) + '%;background:' + esc(ti.color || info.color || '#f0cc6e') + '"></i>';
+    meta.appendChild(nm); meta.appendChild(sub); meta.appendChild(pbar);
     top.appendChild(face); top.appendChild(meta);
     detEl.appendChild(top);
 
-    // 주인공을 향한 한마디 + 해금 비화
-    const qRow = document.createElement('div'); qRow.className = 'rw-det-grid';
-    const hq = heroQuoteFor(nid, ns.bv);
-    if (hq) {
-      const qb = document.createElement('div'); qb.className = 'rw-quote-box';
-      qb.style.borderLeftColor = info.color || '#f0cc6e';
-      qb.innerHTML = '<small>주인공에게 건네는 말 (인연 ♥' + ns.bv + ' 기준)</small>「' + esc(hq) + '」';
-      qRow.appendChild(qb);
-    }
-    const secReq = cm.secretReq || 3;
-    const secUnlocked = ns.bv >= secReq || !!(s && s.flags && s.flags['h2h:' + nid]);
-    const sb = document.createElement('div'); sb.className = 'rw-subbox';
-    sb.innerHTML = '<h5>인물 비화</h5>' + (secUnlocked && cm.secret
-      ? '<div style="color:#f4ecdc">' + esc(cm.secret) + '</div>'
-      : '<div style="color:#9d93b6">인연 ♥' + secReq + ' 달성 또는 심화 대화로 숨겨진 사연을 열 수 있다.</div>');
-    qRow.appendChild(sb);
-    detEl.appendChild(qRow);
+    /* 3개 서브탭 바 */
+    const tabBar = document.createElement('div'); tabBar.className = 'rw-subtabs';
+    const tabPanel = document.createElement('div');
+    tabPanel.style.cssText = 'display:flex;flex-direction:column;gap:10px;';
 
-    const grid = document.createElement('div'); grid.className = 'rw-det-grid';
+    function renderSubContent(tabId) {
+      tabPanel.innerHTML = '';
+      if (tabId === 'profile') {
+        const tagList = [];
+        if (cm.hometown) tagList.push('출신: ' + cm.hometown);
+        if (dp && dp.personality) tagList.push('성격: ' + (Array.isArray(dp.personality) ? dp.personality.join(' · ') : dp.personality));
+        else if (cm.personality) tagList.push('성격: ' + cm.personality.join(' · '));
+        if (cm.hobby) tagList.push('관심: ' + cm.hobby);
+        if (dp && dp.speechTone) tagList.push('말투: ' + dp.speechTone);
+        if (tagList.length) {
+          const tags = document.createElement('div'); tags.className = 'rw-det-tags';
+          tags.innerHTML = tagList.map((t) => '<span class="rw-det-tag">' + esc(t) + '</span>').join('');
+          tabPanel.appendChild(tags);
+        }
 
-    // 교차 관계망 + 실시간 상호 대사
-    const crossBox = document.createElement('div'); crossBox.className = 'rw-subbox';
-    const ch = document.createElement('h5'); ch.textContent = '교차 관계 · 상호 대사 (' + relatedPairs.length + '건)';
-    crossBox.appendChild(ch);
-    if (!relatedPairs.length) {
-      const empty = document.createElement('div'); empty.style.color = '#9d93b6';
-      empty.textContent = '직접 연결된 교차 인연이 없다.';
-      crossBox.appendChild(empty);
-    } else {
-      for (const p of relatedPairs) {
-        const pi = pairInfo(s, p.id);
-        const isA = aliasId(p.a) === nid;
-        const otherId = isA ? p.b : p.a;
-        const sm = STATE_META[pi.state] || STATE_META.tension;
-        const row = document.createElement('div'); row.className = 'rw-pair-row';
-        const rh = document.createElement('div'); rh.className = 'rw-pair-row-h';
-        const btn = document.createElement('button');
-        btn.className = 'rw-badge-btn';
-        btn.style.background = sm.bg;
-        btn.style.boxShadow = 'inset 0 0 0 1px ' + sm.border;
-        btn.innerHTML = '<span class="rw-dot" style="background:' + sm.color + '"></span><span>' + esc(shortName(otherId)) + ' · ' + esc(pi.title) + ' (' + esc(sm.short) + ')</span>';
-        if (btn.addEventListener) btn.addEventListener('click', () => onSelectPair(p.id));
-        const goOther = document.createElement('button');
-        goOther.className = 'rw-badge-btn'; goOther.style.background = 'rgba(255,255,255,0.06)'; goOther.textContent = '상대 보기 →';
-        if (goOther.addEventListener) goOther.addEventListener('click', () => onSelectNode(aliasId(otherId)));
-        rh.appendChild(btn); rh.appendChild(goOther);
-        const qTxt = document.createElement('div'); qTxt.style.cssText = 'font-size:11.5px;color:#efe5d0;';
-        qTxt.textContent = '「' + (isA ? pi.quotes.aToB : pi.quotes.bToA) + '」';
-        const effTxt = document.createElement('div'); effTxt.style.cssText = 'font-size:11px;color:' + (pi.unlocked ? sm.color : '#a99fc2') + ';';
-        effTxt.textContent = pi.unlocked ? ('활성: ' + pi.activeEffect) : ('단서: ' + pi.hint);
-        row.appendChild(rh); row.appendChild(qTxt); row.appendChild(effTxt);
-        crossBox.appendChild(row);
+        const qRow = document.createElement('div'); qRow.className = 'rw-det-grid';
+        const hq = heroQuoteFor(nid, ns.bv);
+        const qb = document.createElement('div'); qb.className = 'rw-quote-box';
+        qb.style.borderLeftColor = info.color || '#f0cc6e';
+        qb.innerHTML = '<small>주인공을 향한 평가 · 말 (인연 ♥' + ns.bv + ' 기준)</small>「' + esc(hq || info.desc || '') + '」';
+        qRow.appendChild(qb);
+
+        const secReq = cm.secretReq || 3;
+        const secUnlocked = ns.bv >= secReq || !!(s && s.flags && s.flags['h2h:' + nid]);
+        const secretTxt = (dp && dp.secret) || cm.secret;
+        const sb = document.createElement('div'); sb.className = 'rw-subbox';
+        sb.innerHTML = '<h5>숨겨진 진실</h5>' + (secUnlocked && secretTxt
+          ? '<div style="color:#f4ecdc">' + esc(secretTxt) + '</div>'
+          : '<div style="color:#9d93b6">인연 ♥' + secReq + ' 달성 또는 심화 대화로 숨겨진 사연을 열 수 있습니다.</div>');
+        qRow.appendChild(sb);
+        tabPanel.appendChild(qRow);
+
+        const g2 = document.createElement('div'); g2.className = 'rw-det-grid';
+        const effBox = document.createElement('div'); effBox.className = 'rw-subbox';
+        const tierNum = Math.max(1, Math.min(4, ti.tier || 1));
+        effBox.innerHTML = '<h5>인연 등급 (Tier ' + tierNum + '/4) · 전투/탐험 효과</h5>'
+          + '<div style="color:' + esc(ti.color) + '">' + esc(ti.label) + (ti.tense && ti.tenseReason ? ' · 경계 사유: ' + esc(ti.tenseReason) : '') + '</div>'
+          + '<div>' + fmtMarkup(ns.boon) + '</div>'
+          + (dp && dp.battleNote ? '<div style="color:#c8bedc">' + esc(dp.battleNote) + '</div>' : '');
+
+        const giftBox = document.createElement('div'); giftBox.className = 'rw-subbox';
+        giftBox.innerHTML = '<h5>선호 선물 힌트 · 합동 장면</h5>'
+          + '<div style="color:#f2d27a">' + esc(giftHintFor(nid)) + '</div>'
+          + '<div style="color:#b8aec8">감상한 합동 장면: ' + scenes.filter((x) => x.seen).length + ' / ' + scenes.length + '편</div>';
+        g2.appendChild(effBox); g2.appendChild(giftBox);
+        tabPanel.appendChild(g2);
+        return;
       }
-    }
 
-    // 함께한 합동 이야기 장면
-    const scBox = document.createElement('div'); scBox.className = 'rw-subbox';
-    const sch = document.createElement('h5'); sch.textContent = '함께한 이야기 장면 (' + scenes.filter((x) => x.seen).length + '/' + scenes.length + ')';
-    scBox.appendChild(sch);
-    if (!scenes.length) {
-      const e2 = document.createElement('div'); e2.style.color = '#9d93b6';
-      e2.textContent = '아직 등록된 합동 장면이 없다.';
-      scBox.appendChild(e2);
-    } else {
-      for (const sc of scenes) {
-        const chip = document.createElement('div');
-        chip.className = 'rw-scene-chip' + (sc.seen ? ' done' : '');
-        chip.innerHTML = '<span>' + (sc.seen ? '✦ ' : '🔒 ') + esc(sc.title) + '</span>'
-          + '<small style="color:#b8aec8">' + esc(sc.seen ? '감상 완료' : (sc.regionName || sc.region) + '에서 만남') + '</small>';
-        scBox.appendChild(chip);
+      if (tabId === 'links') {
+        const crossBox = document.createElement('div'); crossBox.className = 'rw-subbox';
+        crossBox.innerHTML = '<h5>얽힌 인연망 (만난 관계 ' + metRelPairs.length + '건)</h5>';
+        if (!metRelPairs.length) {
+          const empty = document.createElement('div'); empty.style.color = '#9d93b6';
+          empty.textContent = hiddenRelCount > 0
+            ? '아직 마주치지 않은 인연이 ' + hiddenRelCount + '건 남아 있습니다.'
+            : '직접 연결된 교차 인연이 없습니다.';
+          crossBox.appendChild(empty);
+        } else {
+          for (const p of metRelPairs) {
+            const pi = pairInfo(s, p.id);
+            const isA = aliasId(p.a) === nid;
+            const otherId = isA ? p.b : p.a;
+            const sm = STATE_META[pi.state] || STATE_META.tension;
+            const row = document.createElement('div'); row.className = 'rw-pair-row';
+            const rh = document.createElement('div'); rh.className = 'rw-pair-row-h';
+            const btn = document.createElement('button');
+            btn.className = 'rw-badge-btn';
+            btn.style.background = sm.bg;
+            btn.style.boxShadow = 'inset 0 0 0 1px ' + sm.border;
+            btn.innerHTML = '<span class="rw-dot" style="background:' + sm.color + '"></span><span>' + esc(shortName(otherId)) + ' · ' + esc(pi.title) + ' (' + esc(sm.short) + ')</span>';
+            if (btn.addEventListener) btn.addEventListener('click', () => onSelectPair(p.id));
+            const goOther = document.createElement('button');
+            goOther.className = 'rw-badge-btn'; goOther.style.background = 'rgba(255,255,255,0.06)'; goOther.textContent = '상대 보기 →';
+            if (goOther.addEventListener) goOther.addEventListener('click', () => onSelectNode(aliasId(otherId)));
+            rh.appendChild(btn); rh.appendChild(goOther);
+
+            const hTxt = document.createElement('div'); hTxt.style.cssText = 'font-size:12px;color:#d6cde6;';
+            hTxt.textContent = pi.history || pi.desc;
+            const qTxt = document.createElement('div'); qTxt.style.cssText = 'font-size:12px;color:#fff2dc;background:rgba(0,0,0,0.22);padding:6px 8px;border-radius:6px;';
+            qTxt.innerHTML = '<div><b>' + esc(shortName(nid)) + ':</b> 「' + esc(isA ? pi.quotes.aToB : pi.quotes.bToA) + '」</div>'
+              + '<div style="margin-top:3px"><b>' + esc(shortName(otherId)) + ':</b> 「' + esc(isA ? pi.quotes.bToA : pi.quotes.aToB) + '」</div>';
+            const cTxt = document.createElement('div'); cTxt.style.cssText = 'font-size:11.5px;color:#b8aec8;';
+            cTxt.textContent = '해금/화해 조건: ' + pi.condText;
+            const effTxt = document.createElement('div'); effTxt.style.cssText = 'font-size:11.5px;color:' + (pi.unlocked ? sm.color : '#f0cc6e') + ';';
+            effTxt.textContent = '해결 보너스: ' + pi.activeEffect;
+            row.appendChild(rh); row.appendChild(hTxt); row.appendChild(qTxt); row.appendChild(cTxt); row.appendChild(effTxt);
+            crossBox.appendChild(row);
+          }
+          if (hiddenRelCount > 0) {
+            const note = document.createElement('div'); note.style.cssText = 'font-size:11.5px;color:#9d93b6;';
+            note.textContent = '아직 만나지 못한 다른 인연이 ' + hiddenRelCount + '건 더 있습니다.';
+            crossBox.appendChild(note);
+          }
+        }
+        tabPanel.appendChild(crossBox);
+        return;
       }
+
+      /* chronicle 서브탭 */
+      const chrBox = document.createElement('div'); chrBox.className = 'rw-subbox';
+      chrBox.innerHTML = '<h5>관계 연대기 (' + chrItems.length + '건)</h5>';
+      if (!chrItems.length) {
+        const empty = document.createElement('div'); empty.style.color = '#9d93b6';
+        empty.textContent = '아직 연대기에 기록된 ' + shortName(nid) + ' 관련 사건이 없습니다.';
+        chrBox.appendChild(empty);
+      } else {
+        for (const ev of chrItems) {
+          const item = document.createElement('div'); item.className = 'rw-chr-item';
+          item.innerHTML = '<b>' + esc(ev.title || ev.id || '사건 기록') + '</b>'
+            + '<small>' + esc(ev.outcome || '') + '</small>';
+          chrBox.appendChild(item);
+        }
+      }
+      if (scenes.length) {
+        const sh = document.createElement('h5');
+        sh.style.marginTop = '8px';
+        sh.textContent = '합동 이야기 장면 (' + scenes.filter((x) => x.seen).length + '/' + scenes.length + ')';
+        chrBox.appendChild(sh);
+        for (const sc of scenes) {
+          const chip = document.createElement('div');
+          chip.className = 'rw-scene-chip' + (sc.seen ? ' done' : '');
+          chip.innerHTML = '<span>' + (sc.seen ? '✦ ' : '◇ ') + esc(sc.title) + '</span>'
+            + '<small style="color:#b8aec8">' + esc(sc.seen ? '감상 완료' : (sc.regionName || sc.region || '') + '에서 만남') + '</small>';
+          chrBox.appendChild(chip);
+        }
+      }
+      tabPanel.appendChild(chrBox);
     }
 
-    grid.appendChild(crossBox);
-    grid.appendChild(scBox);
-    detEl.appendChild(grid);
+    const tabBtns = {};
+    for (const tb of INSPECTOR_TABS) {
+      const btn = document.createElement('button');
+      btn.className = 'rw-stab' + (activeInspectorTab === tb.id ? ' on' : '');
+      const badge = tb.id === 'links' ? ' (' + metRelPairs.length + ')' : tb.id === 'chronicle' ? ' (' + chrItems.length + ')' : '';
+      btn.textContent = tb.label + badge;
+      if (btn.addEventListener) {
+        btn.addEventListener('click', () => {
+          sfx('select');
+          activeInspectorTab = tb.id;
+          for (const k in tabBtns) {
+            if (tabBtns[k] && tabBtns[k].classList) tabBtns[k].classList.toggle('on', k === tb.id);
+          }
+          renderSubContent(tb.id);
+        });
+      }
+      tabBtns[tb.id] = btn;
+      tabBar.appendChild(btn);
+    }
+    detEl.appendChild(tabBar);
+    detEl.appendChild(tabPanel);
+    renderSubContent(activeInspectorTab);
   }
 
   function renderTab(body, s) {
@@ -1713,14 +2495,18 @@
     injectStyle();
     body.innerHTML = '';
 
-    const states = allStates(s);
+    hoveredNodeId = null;
+    hoveredPairId = null;
+
+    const vg = visibleGraph(s);
+    const metNodes = vg.nodes;
+    const visEdges = vg.edges;
+    const states = allPairStates(s);
     const counts = { tension: 0, wary: 0, trust: 0, resonance: 0 };
-    Object.values(states).forEach((v) => { counts[v] = (counts[v] || 0) + 1; });
-    const syns = activeSynergies(s);
-    const metCount = NODES.filter((n) => metOf(s, n.id) || bondOf(s, n.id) > 0).length;
-    const scSum = allScenesCount(s);
-    const posMap = {};
-    NODES.forEach((n) => { posMap[n.id] = nodePos(n); });
+    visEdges.forEach((e) => { counts[e.state] = (counts[e.state] || 0) + 1; });
+
+    // Fog-of-War: 하단 카드·필터 수에도 양쪽 다 만난 쌍만 포함
+    const metAllPairs = ALL_PAIRS.filter((p) => isMet(s, p.a) && isMet(s, p.b));
 
     const root = document.createElement('div');
     root.className = 'rw-root';
@@ -1728,36 +2514,44 @@
     /* ── 상단 요약 헤더 ── */
     const head = document.createElement('div'); head.className = 'rw-head';
     const ht = document.createElement('div'); ht.className = 'rw-head-title';
-    ht.innerHTML = '<b>✦ 인연의 성좌망</b><small>인물 노드나 관계선을 클릭하면 상세 도시에, 양방향 상호 대사, 합동 장면 기록을 볼 수 있다.</small>';
+    ht.innerHTML = '<b>✦ 인연의 성좌망</b><small>직접 만난 인물과 확인된 관계만 기록됩니다. 노드나 선을 가리키거나 눌러 상세 기록을 확인하세요.</small>';
     const hs = document.createElement('div'); hs.className = 'rw-stats';
-    hs.innerHTML = '<span class="rw-pill">대면 ' + metCount + '/' + NODES.length + '</span>'
+    hs.innerHTML = '<span class="rw-pill" style="color:#f5d57c">' + vg.metCount + ' / ' + vg.totalNodes + '인 · ' + metAllPairs.length + ' / ' + vg.totalEdges + '쌍</span>'
       + [
         ['resonance', '공명 ' + counts.resonance],
         ['trust', '신뢰 ' + counts.trust],
         ['wary', '경계 ' + counts.wary],
         ['tension', '긴장 ' + counts.tension],
-      ].map(([k, txt]) => '<span class="rw-pill"><span class="rw-dot" style="background:' + STATE_META[k].color + '"></span>' + esc(txt) + '</span>').join('')
-      + '<span class="rw-pill" style="color:#f0cc6e">시너지 ' + syns.length + '/' + PAIRS.length + '</span>'
-      + (scSum.total ? '<span class="rw-pill" style="color:#8ae0ff">장면 ' + scSum.done + '/' + scSum.total + '</span>' : '');
+      ].map(([k, txt]) => '<span class="rw-pill"><span class="rw-dot" style="background:' + STATE_META[k].color + '"></span>' + esc(txt) + '</span>').join('');
     head.appendChild(ht); head.appendChild(hs);
     root.appendChild(head);
 
-    /* ── 필터 바 ── */
+    /* ── 상단 5종 선 범례 바 ── */
+    const legendBar = document.createElement('div'); legendBar.className = 'rw-legend-bar';
+    legendBar.innerHTML =
+      '<span class="rw-leg-item"><span class="rw-leg-sw dash" style="border-top-color:#e85d6b"></span>갈등·대립</span>'
+      + '<span class="rw-leg-item"><span class="rw-leg-sw dot" style="border-top-color:#a594c8"></span>경계·거리</span>'
+      + '<span class="rw-leg-item"><span class="rw-leg-sw" style="border-top-color:#f0cc6e"></span>신뢰·협력</span>'
+      + '<span class="rw-leg-item"><span class="rw-leg-sw glow" style="border-top-color:#6fd8ff"></span>공명·화해</span>'
+      + '<span class="rw-leg-item"><span class="rw-leg-sw tier"></span>주인공 인연 등급 (Tier 1~4)</span>';
+    root.appendChild(legendBar);
+
+    /* ── 진영/상태 필터 칩 ── */
     const filterBar = document.createElement('div'); filterBar.className = 'rw-filters';
     const filterBtns = {};
     for (const f of FILTERS) {
       const btn = document.createElement('button');
       btn.className = 'rw-fbtn' + (activeFilter === f.id ? ' on' : '');
-      const cnt = PAIRS.filter((p) => pairMatchesFilter(p, states[p.id], f.id)).length;
+      const cnt = visEdges.filter((e) => pairMatchesFilter(ALL_PAIR_MAP[e.id], e.state, f.id)).length;
       btn.textContent = f.label + ' (' + cnt + ')';
       filterBtns[f.id] = btn;
       filterBar.appendChild(btn);
     }
     root.appendChild(filterBar);
 
-    /* ── SVG 관계망 그래프 ── */
+    /* ── SVG 2링 관계망 그래프 (viewBox="0 0 920 560") ── */
     const wrap = document.createElement('div'); wrap.className = 'rw-graph-wrap';
-    const svg = svgEl('svg', { viewBox: '0 0 820 510', class: 'rw-svg', role: 'img', 'aria-label': '초상세 인물 관계도 그래프' });
+    const svg = svgEl('svg', { viewBox: '0 0 ' + VB_W + ' ' + VB_H, class: 'rw-svg', role: 'img', 'aria-label': '인물 관계도 성좌 그래프' });
 
     const defs = svgEl('defs');
     const glowGold = svgEl('filter', { id: 'rw-glow-gold', x: '-30%', y: '-30%', width: '160%', height: '160%' });
@@ -1772,41 +2566,34 @@
     glowBlue.appendChild(mBlue);
     defs.appendChild(glowBlue);
 
-    // 세력 성운 영역 + 별자리 동심원
+    // 배경 동심원 + 별자리 점 (미조우 인물 정보 비노출)
     const bgLayer = svgEl('g');
-    const zones = [
-      { x: 410, y: 74,  rx: 170, ry: 48, col: 'rgba(255,244,200,0.06)', label: '천휘 · 사천왕', lx: 410, ly: 26 },
-      { x: 690, y: 230, rx: 105, ry: 120, col: 'rgba(200,168,255,0.055)', label: '기공 · 학술', lx: 742, ly: 112 },
-      { x: 410, y: 446, rx: 195, ry: 46, col: 'rgba(138,224,138,0.06)', label: '그린 고향 · 새벽', lx: 410, ly: 496 },
-      { x: 132, y: 230, rx: 108, ry: 124, col: 'rgba(138,186,255,0.06)', label: '항구 · 밤의 연대', lx: 84, ly: 112 },
-    ];
-    for (const z of zones) {
-      bgLayer.appendChild(svgEl('ellipse', { cx: z.x, cy: z.y, rx: z.rx, ry: z.ry, fill: z.col, stroke: 'rgba(240,204,110,0.09)', 'stroke-width': '1', 'stroke-dasharray': '4 6' }));
-      bgLayer.appendChild(svgEl('text', { x: z.lx, y: z.ly, 'text-anchor': 'middle', 'font-size': '10.5', fill: 'rgba(232,208,156,0.52)' }, z.label));
-    }
-    bgLayer.appendChild(svgEl('ellipse', { cx: CX, cy: CY, rx: RX, ry: RY, fill: 'none', stroke: 'rgba(240,204,110,0.16)', 'stroke-width': '1', 'stroke-dasharray': '3 6' }));
-    bgLayer.appendChild(svgEl('ellipse', { cx: CX, cy: CY, rx: 175, ry: 106, fill: 'none', stroke: 'rgba(240,204,110,0.10)', 'stroke-width': '1' }));
-    bgLayer.appendChild(svgEl('ellipse', { cx: CX, cy: CY, rx: 76, ry: 48, fill: 'none', stroke: 'rgba(240,204,110,0.14)', 'stroke-width': '0.9' }));
-    const stars = [[62, 52], [118, 92], [750, 64], [692, 120], [54, 426], [134, 452], [748, 414], [672, 462], [260, 38], [560, 40], [312, 476], [512, 470]];
+    bgLayer.appendChild(svgEl('ellipse', { cx: CX, cy: CY, rx: OUTER_RX, ry: OUTER_RY, fill: 'none', stroke: 'rgba(240,204,110,0.16)', 'stroke-width': '1', 'stroke-dasharray': '3 7' }));
+    bgLayer.appendChild(svgEl('circle', { cx: CX, cy: CY, r: INNER_R, fill: 'none', stroke: 'rgba(240,204,110,0.13)', 'stroke-width': '1', 'stroke-dasharray': '2 5' }));
+    bgLayer.appendChild(svgEl('circle', { cx: CX, cy: CY, r: HERO_R + 22, fill: 'none', stroke: 'rgba(240,204,110,0.14)', 'stroke-width': '0.9' }));
+    const stars = [[62, 54], [148, 86], [858, 62], [790, 128], [56, 488], [142, 514], [852, 470], [774, 516], [286, 36], [642, 38], [312, 530], [608, 526]];
     for (const [sx, sy] of stars) {
-      bgLayer.appendChild(svgEl('circle', { cx: sx, cy: sy, r: (sx % 3) === 0 ? 1.8 : 1.1, fill: 'rgba(255,244,210,0.40)' }));
+      bgLayer.appendChild(svgEl('circle', { cx: sx, cy: sy, r: (sx % 3) === 0 ? 1.8 : 1.1, fill: 'rgba(255,244,210,0.38)' }));
     }
     svg.appendChild(defs);
     svg.appendChild(bgLayer);
 
-    // 주인공 ↔ 주변 인물 금실 연결선
+    // 주인공 ↔ 만난 인물 방사선 (테두리 절단 완료, 기본 opacity: 0.24)
     const spokeLayer = svgEl('g');
     const spokeEls = {};
-    for (const n of NODES) {
-      const p = posMap[n.id];
-      const bv = bondOf(s, n.id);
-      const met = metOf(s, n.id) || bv > 0;
+    for (const n of metNodes) {
+      const bv = n.bond;
+      const ti = tierInfoFor(s, n.id);
+      const col = bv >= 6 ? '#6fd8ff' : bv >= 4 ? '#f0cc6e' : bv >= 2 ? '#e2c478' : '#b8aec8';
+      const sw = bv >= 6 ? 2.1 : bv >= 4 ? 1.7 : bv >= 2 ? 1.3 : 1.0;
       const line = svgEl('line', {
-        x1: CX, y1: CY, x2: p.x, y2: p.y,
-        stroke: bv >= 4 ? 'rgba(240,204,110,0.48)' : bv >= 2 ? 'rgba(240,204,110,0.28)' : met ? 'rgba(200,190,220,0.15)' : 'rgba(140,130,170,0.08)',
-        'stroke-width': bv >= 4 ? '1.8' : bv >= 2 ? '1.2' : '0.9',
+        x1: n.spokeX1, y1: n.spokeY1, x2: n.spokeX2, y2: n.spokeY2,
+        stroke: ti && ti.tense ? '#e85d6b' : col,
+        'stroke-width': sw,
+        'stroke-linecap': 'round',
+        opacity: '0.24',
       });
-      spokeEls[n.id] = line;
+      spokeEls[n.id] = { el: line, baseW: sw };
       spokeLayer.appendChild(line);
     }
     svg.appendChild(spokeLayer);
@@ -1816,8 +2603,6 @@
     const pairCardEls = {};
     const nodeGroups = {};
     const selRings = {};
-
-    // 교차 인연 12쌍 곡선 + 클릭 히트패스 + 중앙 라벨
     const edgeLayer = svgEl('g');
     const labelLayer = svgEl('g');
     const edgeEls = {};
@@ -1833,77 +2618,82 @@
       if (applyFocus) applyFocus(nid);
     }
 
-    for (const pair of PAIRS) {
-      const p1 = posMap[aliasId(pair.a)], p2 = posMap[aliasId(pair.b)];
-      if (!p1 || !p2) continue;
-      const st = states[pair.id];
-      const sm = STATE_META[st] || STATE_META.tension;
-      const geom = curveGeom(p1, p2, pair.curve);
-
+    // 만난 양쪽 끝점을 잇는 장애물 회피 곡선만 렌더링
+    const fewEdges = visEdges.length <= 6;
+    for (const edge of visEdges) {
+      const sm = STATE_META[edge.state] || STATE_META.tension;
       const path = svgEl('path', {
-        d: geom.d,
-        class: st === 'resonance' ? 'rw-edge-res' : '',
+        d: edge.d,
+        class: edge.state === 'resonance' ? 'rw-edge-res' : '',
         fill: 'none',
         stroke: sm.color,
         'stroke-width': sm.width,
         'stroke-dasharray': sm.dash || null,
         'stroke-linecap': 'round',
         opacity: '0.88',
-        filter: st === 'resonance' ? 'url(#rw-glow-blue)' : st === 'trust' ? 'url(#rw-glow-gold)' : null,
+        filter: edge.state === 'resonance' ? 'url(#rw-glow-blue)' : edge.state === 'trust' ? 'url(#rw-glow-gold)' : null,
       });
       const hit = svgEl('path', {
-        d: geom.d,
+        d: edge.d,
         class: 'rw-edge-hit',
         fill: 'none',
         stroke: 'rgba(0,0,0,0)',
-        'stroke-width': '14',
+        'stroke-width': '16',
       });
-      hit.appendChild(svgEl('title', {}, pair.title + ' — ' + sm.label + ' (클릭해 상세 대화 보기)'));
-      if (hit.addEventListener) hit.addEventListener('click', () => { sfx('select'); selectPair(pair.id); });
+      hit.appendChild(svgEl('title', {}, edge.title + ' — ' + sm.label));
+      if (hit.addEventListener) {
+        hit.addEventListener('click', () => { sfx('select'); selectPair(edge.id); });
+        hit.addEventListener('mouseenter', () => { hoveredPairId = edge.id; hoveredNodeId = null; if (applyFocus) applyFocus(selectedNodeId, true); });
+        hit.addEventListener('mouseleave', () => { hoveredPairId = null; if (applyFocus) applyFocus(selectedNodeId, true); });
+      }
 
-      const lw = Math.max(46, pair.title.length * 8.2 + 14);
-      const lg = svgEl('g', { class: 'rw-edge-hit', transform: 'translate(' + geom.lx + ',' + geom.ly + ')', opacity: st === 'resonance' ? '0.96' : '0' });
-      lg.appendChild(svgEl('rect', { x: -lw / 2, y: -8.5, width: lw, height: 17, rx: 8, fill: 'rgba(10,7,18,0.9)', stroke: sm.color, 'stroke-width': '1' }));
-      lg.appendChild(svgEl('text', { x: 0, y: 3.5, 'text-anchor': 'middle', 'font-size': '8.8', fill: '#f8f2e4' }, pair.title));
-      if (lg.addEventListener) lg.addEventListener('click', () => { sfx('select'); selectPair(pair.id); });
+      const lw = Math.max(48, edge.title.length * 8.4 + 14);
+      const lg = svgEl('g', {
+        class: 'rw-edge-hit',
+        transform: 'translate(' + edge.lx + ',' + edge.ly + ')',
+        opacity: fewEdges ? '0.94' : '0',
+      });
+      lg.appendChild(svgEl('rect', { x: -lw / 2, y: -9, width: lw, height: 18, rx: 9, fill: 'rgba(10,7,18,0.92)', stroke: sm.color, 'stroke-width': '1' }));
+      lg.appendChild(svgEl('text', { x: 0, y: 3.5, 'text-anchor': 'middle', 'font-size': '9.2', fill: '#f8f2e4' }, edge.title));
+      if (lg.addEventListener) {
+        lg.addEventListener('click', () => { sfx('select'); selectPair(edge.id); });
+        lg.addEventListener('mouseenter', () => { hoveredPairId = edge.id; hoveredNodeId = null; if (applyFocus) applyFocus(selectedNodeId, true); });
+        lg.addEventListener('mouseleave', () => { hoveredPairId = null; if (applyFocus) applyFocus(selectedNodeId, true); });
+      }
 
-      edgeEls[pair.id] = { el: path, lbl: lg, pair };
+      edgeEls[edge.id] = { el: path, lbl: lg, edge, baseW: sm.width };
       edgeLayer.appendChild(path);
       edgeLayer.appendChild(hit);
       labelLayer.appendChild(lg);
     }
     svg.appendChild(edgeLayer);
 
-    // 노드 레이어
+    // 만난 인물 노드만 렌더링 (Fog-of-War 엄격 준수)
     const nodeLayer = svgEl('g');
-    for (const n of NODES) {
-      const p = posMap[n.id];
-      const info = castInfo(n.id);
-      const bv = bondOf(s, n.id);
-      const met = metOf(s, n.id) || bv > 0;
+    for (const n of metNodes) {
+      const r = n.r;
       const g = svgEl('g', {
         class: 'rw-node',
-        transform: 'translate(' + p.x + ',' + p.y + ')',
+        transform: 'translate(' + n.x + ',' + n.y + ')',
         role: 'button',
         tabindex: '0',
-        'aria-label': info.name + ' 인연 상세 보기',
+        'aria-label': n.name + ' 인연 상세 보기',
       });
 
       const clipId = 'rw-clip-' + n.id;
       const cp = svgEl('clipPath', { id: clipId });
-      cp.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 19 }));
+      cp.appendChild(svgEl('circle', { cx: 0, cy: 0, r: r - 2 }));
       defs.appendChild(cp);
 
-      const halo = svgEl('circle', { class: 'rw-node-halo', cx: 0, cy: 0, r: 25, fill: info.color || '#f0cc6e', opacity: met ? '0.18' : '0.07' });
-      const selRing = svgEl('circle', { class: 'rw-ring-sel', cx: 0, cy: 0, r: 26, fill: 'none', stroke: '#ffe292', 'stroke-width': '2.2', 'stroke-dasharray': '4 3', opacity: '0' });
+      const halo = svgEl('circle', { class: 'rw-node-halo', cx: 0, cy: 0, r: r + 5, fill: n.color, opacity: '0.18' });
+      const selRing = svgEl('circle', { class: 'rw-ring-sel', cx: 0, cy: 0, r: r + 6, fill: 'none', stroke: '#ffe292', 'stroke-width': '2.2', 'stroke-dasharray': '4 3', opacity: '0' });
       selRings[n.id] = selRing;
 
       const outer = svgEl('circle', {
-        cx: 0, cy: 0, r: 21,
+        cx: 0, cy: 0, r,
         fill: '#100c1d',
-        stroke: info.color || '#f0cc6e',
-        'stroke-width': bv >= 4 ? '2.5' : met ? '1.8' : '1.2',
-        opacity: met ? '1' : '0.75',
+        stroke: n.color,
+        'stroke-width': n.bond >= 4 ? '2.6' : '1.9',
       });
       g.appendChild(halo);
       g.appendChild(selRing);
@@ -1912,44 +2702,40 @@
       const dataUrl = portraitDataUrl(n.id, 64);
       if (dataUrl) {
         g.appendChild(svgEl('image', {
-          href: dataUrl, x: -19, y: -19, width: 38, height: 38,
+          href: dataUrl, x: -(r - 2), y: -(r - 2), width: (r - 2) * 2, height: (r - 2) * 2,
           'clip-path': 'url(#' + clipId + ')', preserveAspectRatio: 'xMidYMid slice',
         }));
       } else {
-        g.appendChild(svgEl('text', {
-          x: 0, y: 5, 'text-anchor': 'middle', 'font-size': '13.5',
-          fill: info.color || '#f4ecdc',
-        }, shortName(n.id).slice(0, 1)));
+        g.appendChild(svgEl('text', { x: 0, y: 5, 'text-anchor': 'middle', 'font-size': '13.5', fill: n.color }, shortName(n.id).slice(0, 1)));
       }
 
       const lbl = shortName(n.id);
       const pw = Math.max(46, lbl.length * 10 + 14);
       g.appendChild(svgEl('rect', {
-        x: Math.round(-pw / 2), y: 23, width: pw, height: 15, rx: 7,
-        fill: 'rgba(8,6,14,0.88)', stroke: 'rgba(240,204,110,0.32)', 'stroke-width': '0.8',
+        x: Math.round(-pw / 2), y: r + 3, width: pw, height: 15, rx: 7,
+        fill: 'rgba(8,6,14,0.9)', stroke: 'rgba(240,204,110,0.34)', 'stroke-width': '0.8',
       }));
-      g.appendChild(svgEl('text', {
-        x: 0, y: 33.5, 'text-anchor': 'middle', 'font-size': '10',
-        fill: met ? '#f8f0df' : '#9d93b6',
-      }, lbl));
+      g.appendChild(svgEl('text', { x: 0, y: r + 13.5, 'text-anchor': 'middle', 'font-size': '10', fill: '#f8f0df' }, lbl));
 
-      if (bv > 0) {
-        g.appendChild(svgEl('circle', { cx: 16, cy: -16, r: 8, fill: '#1a1126', stroke: '#f0cc6e', 'stroke-width': '1.2' }));
-        g.appendChild(svgEl('text', { x: 16, y: -12.5, 'text-anchor': 'middle', 'font-size': '8.8', fill: '#ffe292' }, String(bv)));
+      if (n.bond > 0) {
+        g.appendChild(svgEl('circle', { cx: r - 3, cy: -(r - 3), r: 8.5, fill: '#1a1126', stroke: '#f0cc6e', 'stroke-width': '1.2' }));
+        g.appendChild(svgEl('text', { x: r - 3, y: -(r - 6.5), 'text-anchor': 'middle', 'font-size': '9', fill: '#ffe292' }, String(n.bond)));
       }
 
       const pick = () => { sfx('select'); selectNode(n.id); };
       if (g.addEventListener) {
         g.addEventListener('click', pick);
+        g.addEventListener('mouseenter', () => { hoveredNodeId = n.id; hoveredPairId = null; if (applyFocus) applyFocus(selectedNodeId, true); });
+        g.addEventListener('mouseleave', () => { hoveredNodeId = null; if (applyFocus) applyFocus(selectedNodeId, true); });
         g.addEventListener('keydown', (e) => { if (e && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault && e.preventDefault(); pick(); } });
       }
       nodeGroups[n.id] = g;
       nodeLayer.appendChild(g);
     }
 
-    // 중앙 주인공 노드
+    // 중앙 주인공 노드 (CX=460, CY=280, r=34)
     {
-      const heroNm = (s && s.name) || '아린';
+      const heroNm = vg.hero.name;
       const hg = svgEl('g', {
         class: 'rw-node',
         transform: 'translate(' + CX + ',' + CY + ')',
@@ -1959,31 +2745,33 @@
       });
       const hClip = 'rw-clip-hero';
       const hcp = svgEl('clipPath', { id: hClip });
-      hcp.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 26 }));
+      hcp.appendChild(svgEl('circle', { cx: 0, cy: 0, r: HERO_R - 3 }));
       defs.appendChild(hcp);
 
-      const hSel = svgEl('circle', { class: 'rw-ring-sel', cx: 0, cy: 0, r: 36, fill: 'none', stroke: '#ffe89e', 'stroke-width': '2.4', 'stroke-dasharray': '5 3', opacity: '1' });
+      const hSel = svgEl('circle', { class: 'rw-ring-sel', cx: 0, cy: 0, r: HERO_R + 7, fill: 'none', stroke: '#ffe89e', 'stroke-width': '2.4', 'stroke-dasharray': '5 3', opacity: '1' });
       selRings.hero = hSel;
-      hg.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 33, fill: 'rgba(240,204,110,0.20)', filter: 'url(#rw-glow-gold)' }));
+      hg.appendChild(svgEl('circle', { cx: 0, cy: 0, r: HERO_R + 5, fill: 'rgba(240,204,110,0.2)', filter: 'url(#rw-glow-gold)' }));
       hg.appendChild(hSel);
-      hg.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 28, fill: '#181124', stroke: '#f0cc6e', 'stroke-width': '2.8' }));
+      hg.appendChild(svgEl('circle', { cx: 0, cy: 0, r: HERO_R, fill: '#181124', stroke: '#f0cc6e', 'stroke-width': '2.8' }));
 
-      const hUrl = portraitDataUrl('hero', 64);
+      const hUrl = portraitDataUrl('hero', 72);
       if (hUrl) {
         hg.appendChild(svgEl('image', {
-          href: hUrl, x: -26, y: -26, width: 52, height: 52,
+          href: hUrl, x: -(HERO_R - 3), y: -(HERO_R - 3), width: (HERO_R - 3) * 2, height: (HERO_R - 3) * 2,
           'clip-path': 'url(#' + hClip + ')', preserveAspectRatio: 'xMidYMid slice',
         }));
       } else {
-        hg.appendChild(svgEl('text', { x: 0, y: 6, 'text-anchor': 'middle', 'font-size': '16', fill: '#ffe89e' }, '✦'));
+        hg.appendChild(svgEl('text', { x: 0, y: 6, 'text-anchor': 'middle', 'font-size': '18', fill: '#ffe89e' }, '✦'));
       }
-      const hpw = Math.max(58, heroNm.length * 11 + 18);
-      hg.appendChild(svgEl('rect', { x: Math.round(-hpw / 2), y: 30, width: hpw, height: 17, rx: 8, fill: 'rgba(22,15,34,0.94)', stroke: '#f0cc6e', 'stroke-width': '1' }));
-      hg.appendChild(svgEl('text', { x: 0, y: 42, 'text-anchor': 'middle', 'font-size': '10.5', fill: '#ffe89e' }, heroNm));
+      const hpw = Math.max(60, heroNm.length * 11 + 20);
+      hg.appendChild(svgEl('rect', { x: Math.round(-hpw / 2), y: HERO_R + 4, width: hpw, height: 17, rx: 8.5, fill: 'rgba(22,15,34,0.95)', stroke: '#f0cc6e', 'stroke-width': '1' }));
+      hg.appendChild(svgEl('text', { x: 0, y: HERO_R + 16, 'text-anchor': 'middle', 'font-size': '10.8', fill: '#ffe89e' }, heroNm));
 
       const pickHero = () => { sfx('select'); selectNode('hero'); };
       if (hg.addEventListener) {
         hg.addEventListener('click', pickHero);
+        hg.addEventListener('mouseenter', () => { hoveredNodeId = 'hero'; hoveredPairId = null; if (applyFocus) applyFocus(selectedNodeId, true); });
+        hg.addEventListener('mouseleave', () => { hoveredNodeId = null; if (applyFocus) applyFocus(selectedNodeId, true); });
         hg.addEventListener('keydown', (e) => { if (e && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault && e.preventDefault(); pickHero(); } });
       }
       nodeLayer.appendChild(hg);
@@ -1993,99 +2781,129 @@
     svg.appendChild(labelLayer);
     wrap.appendChild(svg);
 
-    const legend = document.createElement('div'); legend.className = 'rw-legend';
-    legend.innerHTML = ['resonance', 'trust', 'wary', 'tension'].map((k) =>
-      '<span><span class="rw-dot" style="background:' + STATE_META[k].color + ';margin-right:4px;vertical-align:middle"></span>' + esc(STATE_META[k].label) + '</span>'
-    ).join('') + '<span style="color:#a99fc2">· 선을 클릭하면 두 사람의 대화와 진척도를 봅니다</span>';
-    wrap.appendChild(legend);
+    // 만난 인물이 0명일 때 빈 상태 안내 카드
+    if (vg.metCount === 0) {
+      const emptyCard = document.createElement('div');
+      emptyCard.className = 'rw-empty';
+      emptyCard.innerHTML =
+        '<b>✦ 아직 비어 있는 성좌망</b>'
+        + '<p>아직 인연을 맺은 인물이 없습니다. 대륙을 걸으며 사람들을 만나면 관계도에 한 사람씩 기록됩니다.</p>'
+        + '<small>발견 현황: 0 / ' + vg.totalNodes + '인 · 0 / ' + vg.totalEdges + '쌍</small>';
+      wrap.appendChild(emptyCard);
+    }
     root.appendChild(wrap);
 
-    /* ── 선택 인물 / 관계 집중 상세 카드 ── */
+    /* ── 선택 인물(3탭 인스펙터) / 관계 집중 상세 카드 ── */
     root.appendChild(detEl);
 
-    /* ── 하단 전체 12쌍 교차 인연 카드 목록 ── */
-    const pt = document.createElement('div'); pt.className = 'rw-pairs-title';
-    pt.textContent = '교차 인연 ' + PAIRS.length + '쌍 상세';
-    root.appendChild(pt);
+    /* ── 하단 확인된 교차 인연 카드 목록 (미조우 비노출) ── */
+    if (metAllPairs.length > 0) {
+      const pt = document.createElement('div'); pt.className = 'rw-pairs-title';
+      pt.textContent = '기록된 교차 인연 (' + metAllPairs.length + ' / ' + ALL_PAIRS.length + '쌍)';
+      root.appendChild(pt);
 
-    const grid = document.createElement('div'); grid.className = 'rw-pairs';
-    for (const p of PAIRS) {
-      const pi = pairInfo(s, p.id);
-      const sm = STATE_META[pi.state] || STATE_META.tension;
-      const prog = pi.progress || pairProgress(s, p.id);
-      const card = document.createElement('div');
-      card.className = 'rw-pcard';
-      card.innerHTML =
-        '<div class="rw-pcard-h">'
-        + '<b>' + esc(pi.title) + '</b>'
-        + '<span class="rw-pill" style="color:' + sm.color + ';background:' + sm.bg + ';box-shadow:inset 0 0 0 1px ' + sm.border + '">' + esc(sm.label) + '</span>'
-        + '</div>'
-        + '<div class="rw-pcard-names">' + esc(shortName(p.a)) + ' (♥' + pi.bondA + ') ↔ ' + esc(shortName(p.b)) + ' (♥' + pi.bondB + ')</div>'
-        + '<div class="rw-pbar"><i style="width:' + prog.pct + '%;background:' + sm.color + '"></i></div>'
-        + '<div class="rw-pcard-q">' + esc(shortName(p.a)) + ': 「' + esc(pi.quotes.aToB) + '」</div>'
-        + '<div class="rw-pcard-eff" style="color:' + (pi.unlocked ? sm.color : '#cfc6e0') + '">효과: ' + esc(pi.unlocked ? pi.activeEffect : p.shortEff) + '</div>'
-        + '<div class="rw-pcard-hint">' + (pi.state === 'resonance' ? '✦ 최고 공명 상태 달성' : '단서: ' + esc(pi.hint)) + '</div>';
-      if (card.addEventListener) {
-        card.addEventListener('click', () => {
-          sfx('select');
-          selectPair(p.id);
-          if (detEl.scrollIntoView) { try { detEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) { /* 무시 */ } }
-        });
+      const grid = document.createElement('div'); grid.className = 'rw-pairs';
+      for (const p of metAllPairs) {
+        const pi = pairInfo(s, p.id);
+        const sm = STATE_META[pi.state] || STATE_META.tension;
+        const prog = pi.progress || pairProgress(s, p.id);
+        const card = document.createElement('div');
+        card.className = 'rw-pcard';
+        card.innerHTML =
+          '<div class="rw-pcard-h">'
+          + '<b>' + esc(pi.title) + '</b>'
+          + '<span class="rw-pill" style="color:' + sm.color + ';background:' + sm.bg + ';box-shadow:inset 0 0 0 1px ' + sm.border + '">' + esc(sm.label) + '</span>'
+          + '</div>'
+          + '<div class="rw-pcard-names">' + esc(shortName(p.a)) + ' (♥' + pi.bondA + ') ↔ ' + esc(shortName(p.b)) + ' (♥' + pi.bondB + ')</div>'
+          + '<div class="rw-pbar"><i style="width:' + prog.pct + '%;background:' + sm.color + '"></i></div>'
+          + '<div class="rw-pcard-q">' + esc(shortName(p.a)) + ': 「' + esc(pi.quotes.aToB) + '」</div>'
+          + '<div class="rw-pcard-eff" style="color:' + (pi.unlocked ? sm.color : '#cfc6e0') + '">효과: ' + esc(pi.unlocked ? pi.activeEffect : p.shortEff) + '</div>'
+          + '<div class="rw-pcard-hint">' + (pi.state === 'resonance' ? '✦ 최고 공명 상태 달성' : '단서: ' + esc(pi.hint)) + '</div>';
+        if (card.addEventListener) {
+          card.addEventListener('click', () => {
+            sfx('select');
+            selectPair(p.id);
+            if (detEl.scrollIntoView) { try { detEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) { /* 무시 */ } }
+          });
+        }
+        pairCardEls[p.id] = card;
+        grid.appendChild(card);
       }
-      pairCardEls[p.id] = card;
-      grid.appendChild(card);
+      root.appendChild(grid);
     }
-    root.appendChild(grid);
 
-    applyFocus = function (focusId) {
-      const pairObj = selectedPairId ? PAIR_MAP[selectedPairId] : null;
-      const isHero = !pairObj && focusId === 'hero';
+    applyFocus = function (focusId, hoverOnly) {
+      const effPairId = hoveredPairId || selectedPairId;
+      const effNodeId = hoveredPairId ? null : (hoveredNodeId || focusId);
+      const pairObj = effPairId && ALL_PAIR_MAP[effPairId] && isMet(s, ALL_PAIR_MAP[effPairId].a) && isMet(s, ALL_PAIR_MAP[effPairId].b)
+        ? ALL_PAIR_MAP[effPairId] : null;
+      const isHero = !pairObj && (effNodeId === 'hero' || !isMet(s, effNodeId));
+      const hasSpecificFocus = !!pairObj || (!isHero && !!effNodeId);
       const pairA = pairObj ? aliasId(pairObj.a) : null;
       const pairB = pairObj ? aliasId(pairObj.b) : null;
 
       for (const k in selRings) {
-        const on = pairObj ? (k === pairA || k === pairB) : (k === focusId);
+        const on = pairObj ? (k === pairA || k === pairB) : (k === effNodeId || (isHero && k === 'hero'));
         if (selRings[k].setAttribute) selRings[k].setAttribute('opacity', on ? '1' : '0');
       }
       for (const nid in nodeGroups) {
         const inFilt = nodeMatchesFilter(nid, s, activeFilter);
-        const focused = pairObj ? (nid === pairA || nid === pairB) : (isHero || nid === aliasId(focusId));
-        if (nodeGroups[nid].setAttribute) nodeGroups[nid].setAttribute('opacity', inFilt ? (focused ? '1' : '0.72') : '0.24');
+        let focused = true;
+        if (pairObj) focused = (nid === pairA || nid === pairB);
+        else if (!isHero) focused = (nid === aliasId(effNodeId)) || visEdges.some((e) => (e.a === nid && e.b === aliasId(effNodeId)) || (e.b === nid && e.a === aliasId(effNodeId)));
+        if (nodeGroups[nid].setAttribute) {
+          nodeGroups[nid].setAttribute('opacity', inFilt ? (focused ? '1' : '0.32') : '0.2');
+        }
       }
       for (const pid in edgeEls) {
         const item = edgeEls[pid];
-        const st = states[pid];
-        const inFilt = pairMatchesFilter(item.pair, st, activeFilter);
-        const hit = pairObj ? (pid === pairObj.id) : (isHero || aliasId(item.pair.a) === aliasId(focusId) || aliasId(item.pair.b) === aliasId(focusId));
+        const edge = item.edge;
+        const inFilt = pairMatchesFilter(ALL_PAIR_MAP[pid], edge.state, activeFilter);
+        const hit = pairObj ? (pid === pairObj.id) : (!isHero && (edge.a === aliasId(effNodeId) || edge.b === aliasId(effNodeId)));
         if (item.el.setAttribute) {
-          item.el.setAttribute('opacity', inFilt && hit ? '0.98' : inFilt ? '0.24' : '0.07');
-          item.el.setAttribute('stroke-width', pairObj && pid === pairObj.id ? String((STATE_META[st].width || 2.5) + 1.5) : String(STATE_META[st].width || 2.2));
+          if (hasSpecificFocus) {
+            item.el.setAttribute('opacity', inFilt && hit ? '1' : '0.15');
+            item.el.setAttribute('stroke-width', inFilt && hit ? '3.4' : String(item.baseW));
+          } else {
+            item.el.setAttribute('opacity', inFilt ? '0.86' : '0.15');
+            item.el.setAttribute('stroke-width', String(item.baseW));
+          }
         }
         if (item.lbl.setAttribute) {
-          const showLbl = (pairObj && pid === pairObj.id) || (!pairObj && !isHero && hit && inFilt) || (activeFilter !== 'all' && inFilt) || (isHero && inFilt && st === 'resonance');
+          const showLbl = (hasSpecificFocus && inFilt && hit) || (!hasSpecificFocus && fewEdges && inFilt);
           item.lbl.setAttribute('opacity', showLbl ? '0.96' : '0');
         }
       }
       for (const nid in spokeEls) {
-        if (!spokeEls[nid].setAttribute) continue;
-        const bv = bondOf(s, nid);
-        const baseOp = bv >= 4 ? '0.58' : bv >= 2 ? '0.38' : '0.22';
-        const hit = pairObj ? (nid === pairA || nid === pairB) : (isHero || nid === aliasId(focusId));
-        spokeEls[nid].setAttribute('opacity', hit ? baseOp : '0.07');
+        const sp = spokeEls[nid];
+        if (!sp || !sp.el || !sp.el.setAttribute) continue;
+        if (hasSpecificFocus) {
+          const hit = pairObj ? (nid === pairA || nid === pairB) : (nid === aliasId(effNodeId));
+          sp.el.setAttribute('opacity', hit ? '1' : '0.15');
+          sp.el.setAttribute('stroke-width', hit ? '3.4' : String(sp.baseW));
+        } else {
+          sp.el.setAttribute('opacity', '0.24');
+          sp.el.setAttribute('stroke-width', String(sp.baseW));
+        }
       }
       for (const pid in pairCardEls) {
-        const p = PAIR_MAP[pid];
+        const p = ALL_PAIR_MAP[pid];
         const inFilt = pairMatchesFilter(p, states[pid], activeFilter);
         const el = pairCardEls[pid];
         if (el.style) el.style.display = inFilt ? '' : 'none';
-        const hit = pairObj ? (pid === pairObj.id) : (!isHero && (aliasId(p.a) === aliasId(focusId) || aliasId(p.b) === aliasId(focusId)));
+        const hit = pairObj ? (pid === pairObj.id) : (!isHero && (aliasId(p.a) === aliasId(effNodeId) || aliasId(p.b) === aliasId(effNodeId)));
         if (el.classList) el.classList.toggle('active', hit);
       }
       for (const f of FILTERS) {
         if (filterBtns[f.id] && filterBtns[f.id].classList) filterBtns[f.id].classList.toggle('on', activeFilter === f.id);
       }
-      if (pairObj) renderPairFocus(detEl, s, pairObj.id, selectNode, selectPair);
-      else renderDetailCard(detEl, s, focusId, selectNode, selectPair);
+
+      if (!hoverOnly) {
+        const detPair = selectedPairId && ALL_PAIR_MAP[selectedPairId] && isMet(s, ALL_PAIR_MAP[selectedPairId].a) && isMet(s, ALL_PAIR_MAP[selectedPairId].b)
+          ? ALL_PAIR_MAP[selectedPairId] : null;
+        if (detPair) renderPairFocus(detEl, s, detPair.id, selectNode, selectPair);
+        else renderDetailCard(detEl, s, isMet(s, focusId) ? focusId : 'hero', selectNode, selectPair, vg);
+      }
     };
 
     for (const f of FILTERS) {
@@ -2100,7 +2918,12 @@
 
     body.appendChild(root);
 
-    const initFocus = (selectedNodeId === 'hero' || NODES.some((n) => n.id === aliasId(selectedNodeId))) ? selectedNodeId : 'hero';
+    const initFocus = (selectedNodeId !== 'hero' && isMet(s, selectedNodeId) && ALL_NODE_MAP[aliasId(selectedNodeId)])
+      ? aliasId(selectedNodeId) : 'hero';
+    selectedNodeId = initFocus;
+    if (selectedPairId && !(ALL_PAIR_MAP[selectedPairId] && isMet(s, ALL_PAIR_MAP[selectedPairId].a) && isMet(s, ALL_PAIR_MAP[selectedPairId].b))) {
+      selectedPairId = null;
+    }
     applyFocus(initFocus);
     return root;
   }
@@ -2108,11 +2931,17 @@
   /* ───────── 공개 네임스페이스 등록 ───────── */
   G.relWeb = {
     version: 'p5',
+    rev: 'p7',
     PAIRS,
     NODES,
+    ALL_PAIRS,
+    ALL_NODES,
     STATES: STATE_META,
     CHAR_META,
     PAIR_QUOTES,
+    isMet,
+    visibleGraph,
+    routePairCurve,
     stateOf,
     pairInfo,
     pairProgress,

@@ -15,7 +15,54 @@
   const C = () => G.combat;
   const B = () => G.bosses;
   const sfx = (k) => G.audio && G.audio.sfx(k);
-  const R = (col) => X.ramp(col, 5);
+  // 5단계 입체 명암(차가운 그늘 · 따뜻한 하이라이트 · 반사광) + 부드러운 컬러 틴트 외곽선
+  function R(hex) {
+    const [r, g, b] = U.rgb(hex);
+    const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+    const cool = lum > 0.65 ? 0.26 : 0.1;
+    return [
+      U.mix(U.shade(hex, 0.42), '#1a0e28', 0.44 + cool * 0.22),
+      U.mix(U.shade(hex, 0.72 - cool * 0.12), '#3c2e5e', cool * 0.58),
+      hex,
+      U.mix(hex, '#fff6dc', 0.3),
+      U.mix(hex, '#fffef6', 0.62),
+    ];
+  }
+  function selOutline(src, baseOut) {
+    const w = src.width + 2, h = src.height + 2;
+    const c = X.canvas(w, h), g = X.ctx(c);
+    g.drawImage(src, 1, 1);
+    const img = g.getImageData(0, 0, w, h), d = img.data;
+    const a = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) a[i] = d[i * 4 + 3] > 40 ? 1 : 0;
+    const [br, bg, bb] = U.rgb(baseOut || '#1a0e26');
+    const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (a[i]) continue;
+      let mr = 0, mg = 0, mb = 0, minL = 9999, fromB = false, fromT = false;
+      for (let k = 0; k < 4; k++) {
+        const nx = x + dirs[k][0], ny = y + dirs[k][1];
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const ni = ny * w + nx;
+        if (!a[ni]) continue;
+        const r = d[ni * 4], gg = d[ni * 4 + 1], b = d[ni * 4 + 2];
+        const lum = r * 0.3 + gg * 0.59 + b * 0.11;
+        if (lum < minL) { minL = lum; mr = r; mg = gg; mb = b; }
+        if (dirs[k][1] === 1) fromB = true;
+        if (dirs[k][1] === -1) fromT = true;
+      }
+      if (minL > 999) continue;
+      const darkMul = fromB && !fromT ? 0.44 : fromT ? 0.24 : 0.32;
+      const mixK = fromB && !fromT ? 0.62 : 0.48;
+      d[i * 4] = Math.round(mr * darkMul * mixK + br * (1 - mixK));
+      d[i * 4 + 1] = Math.round(mg * darkMul * mixK + bg * (1 - mixK));
+      d[i * 4 + 2] = Math.round(mb * darkMul * mixK + bb * (1 - mixK));
+      d[i * 4 + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    return c;
+  }
   const EYE = '#140c1c';
 
   /* ───────── 종류 ───────── */
@@ -51,66 +98,186 @@
   mat('m_spore', '폭발 포자', 50, '조심히 들면 폭탄이 되고, 흔들면 내가 폭탄이 된다.');
   mat('m_horn', '파수꾼의 뿔', 400, '미궁의 파수꾼이 부러뜨린 뿔. 대장장이들이 탐낸다.');
 
-  /* ───────── 그림 ───────── */
+  /* ───────── 그림: 5단계 볼륨 명암 · 껍질/눈/금속 광택 ───────── */
+  const SEL_ART = new Set(['spider', 'scorp', 'eye', 'shroom', 'mino']);
+  const selCache = new Map();
   Object.assign(ART, {
     spider(f, col) {
-      const b = X.brush(18, 12), r = R(col);
+      const b = X.brush(20, 14), r = R(col);
       const k = f % 2;
-      for (let i = 0; i < 4; i++) { const lx = 5 + i * 2.6, ly = 6 + (i % 2 === k ? 0 : 1); b.line(Math.round(lx), 6, Math.round(lx - 4 + i * 0.3), Math.round(ly + 4), r[0]); b.line(Math.round(18 - lx), 6, Math.round(18 - lx + 4 - i * 0.3), Math.round(ly + 4 - (i % 2 === k ? 1 : 0)), r[0]); }
-      b.ellipse(9, 7, 4.5, 3.4, r[1]); b.ellipse(9, 6.3, 3.6, 2.6, r[2]); b.ellipse(8, 5.4, 1.8, 1, r[3]);
-      b.ellipse(9, 3.8, 2.6, 2, r[1]);
-      b.px(8, 3, '#ff3a3a'); b.px(10, 3, '#ff3a3a'); b.px(7, 4, '#ff8a8a'); b.px(11, 4, '#ff8a8a');
-      b.hline(7, 11, 8, '#e8d84a');
+      // 뒤·앞 관절 다리 (무릎이 굽은 형태 + 광택 점)
+      for (let i = 0; i < 4; i++) {
+        const bx = 7 + i * 2, lift = i % 2 === k ? 0 : 1;
+        const kx = bx - 3 + Math.round(i * 0.2), ky = 5 + lift;
+        const fx = bx - 5 + Math.round(i * 0.6), fy = 10 + lift;
+        b.line(bx, 7, kx, ky, r[1]); b.line(kx, ky, fx, fy, r[0]); b.px(kx, ky, r[3]);
+        const rx = 19 - bx, rkx = 19 - kx, rfx = 19 - fx, rlift = i % 2 === k ? 1 : 0;
+        b.line(rx, 7, rkx, 5 + rlift, r[1]); b.line(rkx, 5 + rlift, rfx, 10 + rlift, r[0]); b.px(rkx, 5 + rlift, r[3]);
+      }
+      // 벨벳 복부 (5단계 볼륨 + 독 문양 + 키틴질 광택)
+      b.ellipse(10, 8.2, 4.9, 3.8, r[0]);
+      b.ellipse(10, 7.6, 4.4, 3.3, r[1]);
+      b.ellipse(9.6, 6.8, 3.5, 2.5, r[2]);
+      b.ellipse(8.8, 5.8, 2.1, 1.3, r[3]);
+      b.px(8, 5, r[4]); b.px(9, 5, '#ffffff');
+      // 모래시계형 독 문양
+      b.hline(8, 12, 8, '#f0d84a'); b.px(10, 7, '#ffaa3a'); b.px(10, 9, '#f0d84a'); b.px(9, 9, '#c89828'); b.px(11, 9, '#c89828');
+      // 머리-가슴 & 송곳니
+      b.ellipse(10, 4.2, 2.9, 2.2, r[1]); b.ellipse(9.5, 3.6, 2.1, 1.4, r[2]); b.px(9, 3, r[4]);
+      b.px(8, 6, '#e8e0d0'); b.px(12, 6, '#e8e0d0'); b.px(8, 7, '#9ae86a'); // 독 방울
+      // 네 개의 붉은 겹눈 (하이라이트)
+      b.px(9, 3, '#ff2a3a'); b.px(11, 3, '#ff2a3a'); b.px(8, 4, '#ff7a8a'); b.px(12, 4, '#ff7a8a');
+      b.px(9, 2, '#ffd8d8'); b.px(11, 2, '#ffd8d8');
       return b.put();
     },
     scorp(f, col) {
-      const b = X.brush(22, 18), r = R(col);
+      const b = X.brush(24, 20), r = R(col);
       const sting = f === 2;
-      for (let i = 0; i < 3; i++) { b.line(8 + i * 2, 13, 5 + i * 2, 16, r[0]); b.line(13 + i * 2, 13, 16 + i * 2, 16, r[0]); }
-      b.ellipse(11, 13, 6, 3, r[1]); b.ellipse(11, 12.4, 5, 2.2, r[2]);
-      b.ellipse(3, 11, 2.4, 1.8, r[2]); b.ellipse(19, 11, 2.4, 1.8, r[2]); b.px(2, 10, r[4]); b.px(20, 10, r[4]);
-      b.line(6, 12, 4, 11, r[1]); b.line(16, 12, 18, 11, r[1]);
-      const tail = sting ? [[11, 10], [12, 7], [13, 5], [12, 3], [10, 2]] : [[11, 10], [12, 7], [14, 5], [15, 3], [14, 1]];
-      for (const [x, y] of tail) b.ellipse(x, y, 1.6, 1.4, r[1]);
-      const [tx, ty] = tail[tail.length - 1]; b.px(tx - 1, ty, '#ff5a3a'); b.px(tx - 2, ty + 1, '#ff5a3a');
-      b.px(9, 11, EYE); b.px(13, 11, EYE);
+      // 관절 다리
+      for (let i = 0; i < 3; i++) {
+        const lx = 9 + i * 2, rx = 15 + i * 2;
+        b.line(lx, 14, lx - 3, 17, r[0]); b.px(lx - 2, 15, r[2]);
+        b.line(rx - 1, 14, rx + 2, 17, r[0]); b.px(rx + 1, 15, r[2]);
+      }
+      // 등갑 마디 (5단계 볼륨 + 껍질 반사광)
+      b.ellipse(12, 14.5, 6.2, 3.2, r[0]);
+      b.ellipse(12, 13.8, 5.5, 2.6, r[1]);
+      b.ellipse(11.6, 13, 4.4, 1.9, r[2]);
+      b.hline(9, 14, 12, r[3]); b.px(10, 12, r[4]);
+      b.vline(10, 12, 15, r[0]); b.vline(14, 12, 15, r[0]); // 마디 경계선
+      // 굵은 집게팔 + 톱니 집게발
+      b.line(7, 13, 4, 12, r[1]); b.line(17, 13, 20, 12, r[1]);
+      b.ellipse(3.6, 11.4, 2.8, 2.1, r[1]); b.ellipse(3.2, 10.8, 2.1, 1.4, r[3]); b.px(2, 10, r[4]); b.px(1, 11, r[0]);
+      b.ellipse(20.4, 11.4, 2.8, 2.1, r[1]); b.ellipse(20, 10.8, 2.1, 1.4, r[3]); b.px(21, 10, r[4]); b.px(22, 11, r[0]);
+      // 아치형 마디 꼬리 + 빛나는 독침
+      const tail = sting ? [[12, 11], [13, 8], [14, 5], [13, 3], [11, 2]] : [[12, 11], [13, 8], [15, 6], [16, 3], [15, 1]];
+      for (let i = 0; i < tail.length; i++) {
+        const [x, y] = tail[i];
+        b.ellipse(x, y, 1.8, 1.5, r[0]); b.ellipse(x - 0.3, y - 0.3, 1.3, 1.0, i >= 3 ? r[3] : r[2]);
+        if (i >= 2) b.px(x - 1, y - 1, r[4]);
+      }
+      const [tx, ty] = tail[tail.length - 1];
+      b.px(tx - 1, ty, '#ff4a2a'); b.px(tx - 2, ty + 1, '#ff984a'); b.px(tx - 1, ty - 1, '#fff0c8');
+      b.px(10, 12, EYE); b.px(14, 12, EYE); b.px(10, 11, '#fff0c0'); b.px(14, 11, '#fff0c0');
       return b.put();
     },
     eye(f, col) {
-      const b = X.brush(18, 18), r = R(col);
+      const b = X.brush(20, 20), r = R(col);
       const blink = f === 3;
-      for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + f * 0.3; b.line(9, 9, Math.round(9 + Math.cos(a) * 8), Math.round(9 + Math.sin(a) * 8), r[1]); }
-      b.ellipse(9, 9, 6.5, 6.5, r[0]);
-      if (blink) { b.ellipse(9, 9, 5.5, 1.2, r[2]); return b.put(); }
-      b.ellipse(9, 9, 5.5, 5.5, '#f4eef8'); b.line(4, 7, 6, 8, '#e8a0b0'); b.line(13, 12, 11, 10, '#e8a0b0');
+      // 꿈틀거리는 시신경 촉수
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + f * 0.28;
+        const ex = Math.round(10 + Math.cos(a) * 9), ey = Math.round(10 + Math.sin(a) * 9);
+        const mx = Math.round(10 + Math.cos(a + 0.18) * 5), my = Math.round(10 + Math.sin(a + 0.18) * 5);
+        b.line(10, 10, mx, my, r[0]); b.line(mx, my, ex, ey, r[1]); b.px(ex, ey, r[2]);
+      }
+      // 외피 구각 (5단계 볼륨)
+      b.ellipse(10, 10, 7.2, 7.2, r[0]);
+      b.ellipse(9.6, 9.6, 6.7, 6.7, r[1]);
+      b.ellipse(9.2, 9.2, 6.0, 6.0, r[2]);
+      if (blink) {
+        b.ellipse(10, 10, 5.8, 2.0, r[1]);
+        b.hline(5, 15, 10, r[0]);
+        b.hline(6, 13, 8, r[4]);
+        return b.put();
+      }
+      // 흰자위 (구면 음영 + 붉은 실핏줄)
+      b.ellipse(10, 10, 5.8, 5.8, '#dcd2e4');
+      b.ellipse(9.4, 9.4, 5.0, 5.0, '#f8f2fc');
+      b.line(4, 8, 7, 9, '#df889c'); b.line(15, 12, 12, 11, '#df889c'); b.line(13, 5, 11, 7, '#df889c');
+      // 다층 홍채 + 동공 + 수정체 광택
       const ox = f === 2 ? 0 : f === 1 ? 1 : -1;
-      b.ellipse(9 + ox, 9, 3, 3, r[3]); b.ellipse(9 + ox, 9, 1.6, 1.6, EYE); b.px(8 + ox, 7, '#ffffff');
+      b.ellipse(10 + ox, 10, 3.4, 3.4, r[0]);
+      b.ellipse(10 + ox, 10, 2.9, 2.9, r[2]);
+      b.ellipse(9.6 + ox, 9.6, 2.3, 2.3, r[3]);
+      b.ellipse(10 + ox, 10, 1.5, 1.5, EYE);
+      // 유리알 같은 이중 반짝임
+      b.rect(8 + ox, 7, 2, 2, '#ffffff');
+      b.px(11 + ox, 11, '#ffe8f2');
       return b.put();
     },
     shroom(f, col) {
-      const b = X.brush(16, 16), r = R(col);
+      const b = X.brush(18, 18), r = R(col);
       const big = f >= 2 ? 1 : 0;
-      b.rect(6, 9, 4, 6, '#e8dcc8'); b.rect(6, 9, 1, 6, '#c8b8a0');
-      b.ellipse(8, 7, 6 + big, 4.4 + big * 0.6, big && f === 3 ? '#ffffff' : r[2]); b.ellipse(8, 6, 5 + big, 3 + big * 0.5, r[3]);
-      b.px(5, 5, '#ffffff'); b.px(10, 4, '#ffffff'); b.px(7, 3, '#ffffff'); b.px(11, 7, '#fff0e8');
-      b.px(7, 11, EYE); b.px(9, 11, EYE);
-      if (f % 2) { b.px(6, 15, '#c8b8a0'); b.px(9, 15, '#c8b8a0'); }
+      const fuseFlash = f === 3;
+      // 통통한 줄기 (5단계 원통 명암)
+      b.rect(6, 10, 6, 7, '#c4b4a0');
+      b.vline(6, 10, 16, '#e8dcc8'); b.vline(7, 10, 16, '#f6eee0'); b.vline(11, 10, 16, '#9c8c86');
+      b.hline(6, 11, 10, '#6c4844'); // 갓 밑 그늘
+      // 갓 아가미 & 폭발 임박 발광
+      b.ellipse(9, 9.5, 6.2 + big, 2.1, fuseFlash ? '#ffcf6a' : '#703a38');
+      // 5단계 둥근 갓
+      for (let y = 2; y <= 10; y++) for (let x = 1; x <= 16; x++) {
+        const dx = (x - 8.5) / (6.8 + big), dy = (y - 9.2) / (6.6 + big * 0.6);
+        if (dx * dx + dy * dy * 1.45 > 1 || y > 9) continue;
+        if (fuseFlash) { b.px(x, y, dy < -0.5 ? '#ffffff' : '#fff0b8'); continue; }
+        const lit = -dx * 0.55 - dy * 0.85;
+        b.px(x, y, lit > 0.65 ? r[4] : lit > 0.25 ? r[3] : lit > -0.15 ? r[2] : lit > -0.55 ? r[1] : r[0]);
+      }
+      // 도드라진 크림 반점
+      b.ellipse(5, 6, 1.5, 1.2, '#fff8f0'); b.px(4, 5, '#ffffff');
+      b.ellipse(11, 5, 1.3, 1.1, '#fff8f0'); b.px(10, 4, '#ffffff');
+      b.px(8, 3, '#ffffff'); b.px(12, 8, '#ffe6d8');
+      // 눈
+      b.rect(7, 12, 1, 2, EYE); b.rect(10, 12, 1, 2, EYE); b.px(7, 12, '#ffefc8'); b.px(10, 12, '#ffefc8');
+      if (big && fuseFlash) { b.px(2, 4, '#ff7a3a'); b.px(15, 3, '#ffd84a'); b.px(9, 1, '#fff4b8'); }
       return b.put();
     },
     mino(f, col) {
-      const b = X.brush(30, 32), r = R(col);
+      const b = X.brush(32, 34), r = R(col);
       const low = f === 2;
       const hy = low ? 10 : 7;
-      b.rect(9, 22, 4, 9, r[1]); b.rect(17, 22, 4, 9, r[1]); b.rect(9, 29, 5, 2, r[0]); b.rect(16, 29, 5, 2, r[0]);
-      b.ellipse(15, 18, 9, 7, r[1]); b.ellipse(15, 17, 8, 6, r[2]); b.rect(10, 20, 10, 3, '#5a3a22');
-      b.ellipse(5, 17 + (f % 2), 3, 4, r[2]); b.ellipse(25, 17 - (f % 2), 3, 4, r[2]);
-      b.ellipse(15, hy + 2, 5, 4.5, r[2]); b.ellipse(15, hy + 4, 3, 2, r[3]);
-      b.line(10, hy, 6, hy - 4, '#f0e8d0'); b.line(6, hy - 4, 6, hy - 6, '#f0e8d0'); b.line(20, hy, 24, hy - 4, '#f0e8d0'); b.line(24, hy - 4, 24, hy - 6, '#f0e8d0');
-      b.px(13, hy + 1, '#ff3a3a'); b.px(17, hy + 1, '#ff3a3a'); b.px(14, hy + 5, EYE); b.px(16, hy + 5, EYE);
-      b.rect(26, 8, 2, 16, '#6a4a2a'); b.ellipse(27, 8, 4, 3, '#b8b8c8'); b.ellipse(27, 8, 3, 2, '#e8e8f0');
+      // 굵은 다리와 발굽
+      b.rect(9, 23, 5, 9, r[0]); b.rect(10, 23, 3, 9, r[1]); b.vline(10, 23, 31, r[2]);
+      b.rect(18, 23, 5, 9, r[0]); b.rect(19, 23, 3, 9, r[1]); b.vline(19, 23, 31, r[2]);
+      b.rect(9, 30, 6, 2, '#2a1c22'); b.hline(9, 13, 30, '#4a383e');
+      b.rect(17, 30, 6, 2, '#2a1c22'); b.hline(17, 21, 30, '#4a383e');
+      // 근육질 흉부 (5단계 볼륨 + 가슴/복근 음영)
+      b.ellipse(16, 18.5, 9.6, 7.6, r[0]);
+      b.ellipse(15.6, 17.6, 8.8, 6.8, r[1]);
+      b.ellipse(15, 16.4, 7.2, 5.2, r[2]);
+      b.ellipse(13, 14.8, 3.8, 2.5, r[3]); b.ellipse(17.5, 15.2, 2.8, 2.0, r[2]);
+      b.hline(12, 19, 17, r[0]); b.vline(15, 14, 19, r[1]);
+      // 가죽 허리띠 & 놋쇠 버클 & 전포
+      b.rect(10, 21, 12, 3, '#4c3020'); b.hline(10, 21, 21, '#7a5034');
+      b.rect(14, 21, 4, 3, '#dfb04a'); b.px(15, 22, '#fff4b8');
+      b.rect(13, 24, 6, 5, '#6a262c'); b.vline(13, 24, 28, '#9a4044'); b.hline(13, 18, 28, '#dfb04a');
+      // 리벳 박힌 어깨 갑옷 & 팔뚝
+      const dyL = f % 2, dyR = -(f % 2);
+      b.ellipse(5.5, 17.5 + dyL, 3.6, 4.4, r[0]); b.ellipse(5, 16.5 + dyL, 2.8, 3.5, r[2]); b.px(4, 15 + dyL, r[4]);
+      b.ellipse(5.5, 13.5 + dyL, 3.4, 2.2, '#6c7084'); b.hline(3, 7, 13 + dyL, '#b8c0d4'); b.px(5, 13 + dyL, '#ffffff');
+      b.ellipse(26.5, 17.5 + dyR, 3.6, 4.4, r[0]); b.ellipse(26, 16.5 + dyR, 2.8, 3.5, r[2]);
+      b.ellipse(26.5, 13.5 + dyR, 3.4, 2.2, '#5a5e72'); b.hline(24, 28, 13 + dyR, '#9ca4b8');
+      // 사나운 황소 머리 + 주둥이 + 코뚜레 + 뿔
+      b.ellipse(16, hy + 2, 5.4, 4.8, r[1]); b.ellipse(15.2, hy + 1.2, 4.3, 3.7, r[2]); b.ellipse(14.5, hy, 2.4, 1.8, r[3]);
+      b.ellipse(16, hy + 4.4, 3.4, 2.2, r[3]); b.px(15, hy + 4.6, EYE); b.px(17, hy + 4.6, EYE);
+      b.hline(15, 17, hy + 6, '#e8c048'); b.px(16, hy + 6, '#fff4b8'); // 황금 코뚜레
+      // 굽은 상아 뿔 (결 + 광택)
+      b.line(11, hy, 6, hy - 4, '#d8cab0'); b.line(6, hy - 4, 6, hy - 6, '#fff8e8'); b.line(11, hy - 1, 7, hy - 4, '#fff8e8');
+      b.line(21, hy, 26, hy - 4, '#d8cab0'); b.line(26, hy - 4, 26, hy - 6, '#fff8e8'); b.line(21, hy - 1, 25, hy - 4, '#fff8e8');
+      // 번뜩이는 붉은 눈
+      b.px(14, hy + 1, '#ff2a3a'); b.px(18, hy + 1, '#ff2a3a'); b.px(14, hy, '#ffd0a8'); b.px(18, hy, '#ffd0a8');
+      // 거대한 양날 도끼 (금속 5단계 광택)
+      b.rect(27, 7, 2, 18, '#5a3a22'); b.vline(27, 7, 24, '#8a603a');
+      b.ellipse(28, 7.5, 4.5, 3.2, '#5a6074'); b.ellipse(27.5, 7, 3.6, 2.4, '#b8c0d4');
+      b.ellipse(27, 6.2, 2.4, 1.4, '#eef4ff'); b.px(25, 6, '#ffffff'); b.px(30, 6, '#ffffff');
       return b.put();
     },
   });
+  // 우리 5종 몬스터만 부드러운 컬러 틴트 외곽선(selOutline)을 중복 없이 적용
+  const img0 = F.Foe.prototype.img;
+  F.Foe.prototype.img = function () {
+    const Fr = FRAME[this.ai] ? FRAME[this.ai](this) : [this.type, Math.floor(this.t * 4) % 2];
+    const t = Fr[0];
+    if (SEL_ART.has(t) && ART[t]) {
+      const f = Fr[1], col = this.col;
+      const key = t + '|' + f + '|' + col;
+      let c = selCache.get(key);
+      if (!c) { c = selOutline(ART[t](f, col, 0), t === 'eye' ? '#241028' : '#180e24'); selCache.set(key, c); }
+      return c;
+    }
+    return img0.call(this);
+  };
   Object.assign(FRAME, {
     spider: (e) => ['spider', e.st === 'leap' ? 1 : Math.floor(e.t * 8) % 2],
     scorp: (e) => ['scorp', e.st === 'sting' ? 2 : Math.floor(e.t * 5) % 2],

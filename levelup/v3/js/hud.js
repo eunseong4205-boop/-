@@ -124,7 +124,8 @@
         + '<div class="rh-rule" id="rh-rule" hidden><div class="rh-rule-top"><i class="rh-rule-dot" id="rh-rule-dot"></i><span id="rh-rule-name"></span></div><div class="rh-rule-track" id="rh-rule-track" hidden><div class="rh-rule-fill" id="rh-rule-fill"></div></div><div class="rh-rule-edict" id="rh-rule-edict" hidden></div></div>'
         + '<span class="rh-env" id="rh-env" hidden></span>'
         + '</div>'
-        + '<div class="rh-tr"><div id="rh-mini-wrap" hidden><div class="rh-mini-head"><span id="rh-mini-title">지도</span><small>M</small></div><canvas id="rh-mini-cv" width="192" height="132"></canvas></div></div>'
+        + '<div class="rh-tr"><div id="rh-mini-wrap" hidden><div class="rh-mini-head"><span id="rh-mini-title">지도</span><small>M</small></div><canvas id="rh-mini-cv" width="192" height="132"></canvas></div>'
+        + '<div id="rh-quest" hidden><div class="rh-q-head"><span class="rh-q-dot"></span><span class="rh-q-badge" id="rh-q-badge" hidden></span><b id="rh-q-title">현재 목표</b></div><div id="rh-q-text"></div></div></div>'
         + '<div class="rh-bot" id="rh-bot"></div>';
       const cv = document.getElementById('cv');
       if (cv && cv.nextSibling) stage.insertBefore(root, cv.nextSibling);
@@ -147,7 +148,10 @@
     ensureStageEl('rh-interact', '', '<kbd id="rh-ik">F</kbd><span id="rh-il">대화하기</span>');
     ensureStageEl('rh-mem', '', '<span id="rh-mem-text"></span>');
     ensureStageEl('rh-mem-arrow', '', '➤');
+    ensureStageEl('rh-assist', '', '<div id="rh-assist-face"><canvas id="rh-assist-cv" width="128" height="128"></canvas></div><div class="rh-assist-body"><small id="rh-assist-title"></small><b id="rh-assist-line"></b></div>');
     const q = (id) => document.getElementById(id);
+    const acv = q('rh-assist-cv');
+    if (acv && (acv.width !== 128 || acv.height !== 128)) { acv.width = 128; acv.height = 128; }
     dom = {
       stage, root,
       lv: q('rh-lv'), area: q('rh-area'), diff: q('rh-diff'),
@@ -159,6 +163,8 @@
       ruleWrap: q('rh-rule'), ruleDot: q('rh-rule-dot'), ruleName: q('rh-rule-name'), ruleTrack: q('rh-rule-track'), ruleFill: q('rh-rule-fill'), ruleEdict: q('rh-rule-edict'),
       env: q('rh-env'),
       miniWrap: q('rh-mini-wrap'), miniTitle: q('rh-mini-title'), miniCv: q('rh-mini-cv'),
+      questWrap: q('rh-quest'), questBadge: q('rh-q-badge'), questTitle: q('rh-q-title'), questText: q('rh-q-text'),
+      assist: q('rh-assist'), assistCv: q('rh-assist-cv'), assistTitle: q('rh-assist-title'), assistLine: q('rh-assist-line'),
       boss: q('rh-boss'), bossSub: q('rh-boss-sub'), bossName: q('rh-boss-name'), bossPct: q('rh-boss-pct'), bossLag: q('rh-boss-lag'), bossFill: q('rh-boss-fill'), bossTicks: q('rh-boss-ticks'),
       counter: q('rh-counter'),
       mem: q('rh-mem'), memText: q('rh-mem-text'), memArrow: q('rh-mem-arrow'),
@@ -241,6 +247,7 @@
     if (D.stage) D.stage.classList.toggle('has-rpg-hud', !!show);
     if (!show) {
       if (D.miniWrap) D.miniWrap.hidden = true;
+      if (D.questWrap) D.questWrap.hidden = true;
       if (D.counter) D.counter.hidden = true;
       if (D.inter && !(H.hidden && G.story && G.story.memInfo && G.story.memInfo())) D.inter.hidden = true;
     }
@@ -568,18 +575,31 @@
       g.beginPath(); g.arc(mx, my, 3.2, 0, Math.PI * 2); g.fill();
       g.strokeStyle = '#0b0914'; g.lineWidth = 1; g.stroke();
     }
-    // 목적지 황금 마름모
+    // 목적지 맥동 마름모 (추적 중인 메인/서브/분기 목표 색상 반영)
     const W = G.world;
-    const goal = G.story && (G.story.goalOn ? G.story.goalOn(m.id) : G.story.goal && G.story.goal());
-    if (goal && goal.map === m.id) {
+    const goal = G.story && (typeof G.story.trackedGoal === 'function'
+      ? G.story.trackedGoal(m.id)
+      : (G.story.goalOn ? G.story.goalOn(m.id) : G.story.goal && G.story.goal()));
+    if (goal && goal.map === m.id && goal.x != null && goal.y != null) {
       const gx = U.clamp((goal.x * sc - sx) * rx, 6, CW - 6);
       const gy = U.clamp((goal.y * sc - sy) * ry, 6, CH - 6);
-      const pulse = 4.6 + Math.sin((W.t || 0) * 5) * 1.1;
-      g.fillStyle = '#ffd85a';
+      const gcol = goal.col || (goal.cat === 'branch' ? '#d89aff' : goal.cat === 'sub' ? '#78e4a8' : '#ffd85a');
+      const wave = Math.sin((W.t || 0) * 5);
+      const pulse = 5.2 + wave * 1.3;
+      const halo = pulse + 3.2;
+      g.save();
+      g.globalAlpha = 0.28 + Math.max(0, wave) * 0.2;
+      g.fillStyle = gcol;
+      g.beginPath();
+      g.moveTo(gx, gy - halo); g.lineTo(gx + halo, gy); g.lineTo(gx, gy + halo); g.lineTo(gx - halo, gy);
+      g.closePath(); g.fill();
+      g.globalAlpha = 1;
+      g.fillStyle = gcol;
       g.beginPath();
       g.moveTo(gx, gy - pulse); g.lineTo(gx + pulse, gy); g.lineTo(gx, gy + pulse); g.lineTo(gx - pulse, gy);
       g.closePath(); g.fill();
-      g.strokeStyle = '#181006'; g.lineWidth = 1.4; g.stroke();
+      g.strokeStyle = '#120c18'; g.lineWidth = 1.5; g.stroke();
+      g.restore();
     }
     // 주인공 마커
     const px = U.clamp((ptx * sc - sx) * rx, 4, CW - 4);
@@ -753,6 +773,7 @@
     if (useDom) {
       syncDomHud(w, h, p, s, d);
       syncDomMini(p, s, W.map);
+      syncDomQuest(s);
       syncDomBoss();
       syncDomExtras(w, h, p, s);
       if (s.exp !== H.lastExp || s.lv !== H.lastLv) { H.expShow = 3; H.lastExp = s.exp; H.lastLv = s.lv; }
@@ -1120,7 +1141,7 @@
   function setBoss(b) { H.boss = b; H.bossShow = 2; H.bossLag = 1; }
   function cutin(text, sub, col) { if (G.cine && G.cine.cutin) G.cine.cutin({ who: 'hero', title: text, sub: sub || '', short: true, col, face: 'angry', sfx: 'skill' }); }
 
-  function flashSave(label) {
+  function flashSave(label, meta) {
     if (typeof document === 'undefined') return;
     let el = document.getElementById('rh-save-ind');
     if (!el) {
@@ -1130,11 +1151,122 @@
       el.id = 'rh-save-ind';
       stage.appendChild(el);
     }
-    el.textContent = '✦ ' + (label || '자동 저장됨');
-    el.classList.add('on');
+    meta = meta || {};
+    const reason = meta.reason || '';
+    const slot = meta.slot || '';
+    const kind = reason === 'quick' ? 'quick' : (reason === 'manual' || (slot && slot !== 'auto') ? 'manual' : 'auto');
+    const glyph = kind === 'quick' ? '⚡' : (kind === 'manual' ? '◆' : '✦');
+    const fallback = kind === 'quick' ? '빠른 저장됨' : (kind === 'manual' ? '수동 저장됨' : '자동 저장됨');
+    el.dataset.kind = kind;
+    el.textContent = glyph + ' ' + (label || fallback);
+    el.className = 'on kind-' + kind;
     clearTimeout(H._saveIndT);
-    H._saveIndT = setTimeout(() => { el.classList.remove('on'); }, 1800);
+    H._saveIndT = setTimeout(() => { el.classList.remove('on'); }, kind === 'auto' ? 1800 : 2300);
   }
-  Object.assign(H, { draw, update, hurt, specialReady, setBoss, cutin, icon, heartImg, buildMini, syncButtons, setVisible, domHudOn, ensureDomHud, flashSave });
+  function syncDomQuest(s) {
+    const D = ensureDomHud();
+    if (!D || !D.questWrap || !s) return;
+    const isBlocked = !!(G.ui && G.ui.blocking && G.ui.blocking());
+    const isCine = !!(G.cine && G.cine.active && G.cine.active());
+    if (H.hidden || isBlocked || isCine) {
+      if (!D.questWrap.hidden) D.questWrap.hidden = true;
+      return;
+    }
+    const W = G.world;
+    const mapId = W && W.map ? W.map.id : null;
+    const cleanTxt = (v) => String(v || '').replace(/\[\/?[a-z0-9]+\]/gi, '').replace(/\n+/g, ' ').trim();
+    const CAT_META = {
+      main: { badge: '메인', col: '#ffd85a' },
+      sub: { badge: '서브', col: '#78e4a8' },
+      branch: { badge: '분기', col: '#d89aff' },
+    };
+    let cat = 'main', badge = '', col = '#ffd85a', title = '', text = '';
+    if (G.story && typeof G.story.trackedGoal === 'function') {
+      try {
+        const tg = G.story.trackedGoal(mapId);
+        if (tg && (tg.title || tg.text || tg.desc || tg.sub || tg.label)) {
+          cat = CAT_META[tg.cat] ? tg.cat : 'main';
+          const cm = CAT_META[cat];
+          badge = tg.badge || cm.badge;
+          col = tg.col || cm.col;
+          title = cleanTxt(tg.title || tg.name || tg.label || '현재 목표');
+          text = cleanTxt(tg.text || tg.desc || tg.sub || '');
+        }
+      } catch (_) { /* 안전 폴백 */ }
+    }
+    if (!title && !text && G.branchQuests && typeof G.branchQuests.activeTracker === 'function') {
+      try {
+        const tr = G.branchQuests.activeTracker(s);
+        if (tr && (tr.title || tr.sub || tr.text || tr.step)) {
+          cat = 'branch'; badge = '분기'; col = '#d89aff';
+          title = cleanTxt(tr.title || tr.name || '추적 중인 의뢰');
+          text = cleanTxt(tr.sub || tr.text || tr.step || tr.desc || '');
+        }
+      } catch (_) { /* 안전 폴백 */ }
+    }
+    if (!text && G.story && typeof G.story.goalText === 'function') {
+      try {
+        const gt = cleanTxt(G.story.goalText());
+        if (gt) {
+          if (!title) { cat = 'main'; badge = '메인'; col = '#ffd85a'; title = '현재 목표'; }
+          text = gt;
+        }
+      } catch (_) { /* 무시 */ }
+    }
+    if (!title && !text) {
+      if (!D.questWrap.hidden) D.questWrap.hidden = true;
+      return;
+    }
+    const qKey = [cat, badge, col, title, text].join('|');
+    if (domCache.quest !== qKey) {
+      domCache.quest = qKey;
+      D.questWrap.style.setProperty('--qc', col);
+      D.questWrap.dataset.cat = cat;
+      if (D.questBadge) {
+        D.questBadge.textContent = badge;
+        D.questBadge.hidden = !badge;
+        D.questBadge.className = 'rh-q-badge ' + cat;
+      }
+      if (D.questTitle) D.questTitle.textContent = title;
+      if (D.questText) D.questText.textContent = text;
+    }
+    if (D.questWrap.hidden) D.questWrap.hidden = false;
+  }
+
+  function showAssistCallout(o) {
+    if (!o || typeof document === 'undefined') return null;
+    const D = ensureDomHud();
+    let el = (D && D.assist) || document.getElementById('rh-assist');
+    if (!el) {
+      const stage = document.getElementById('stage');
+      if (!stage) return null;
+      el = document.createElement('div');
+      el.id = 'rh-assist';
+      el.innerHTML = '<div id="rh-assist-face"><canvas id="rh-assist-cv" width="128" height="128"></canvas></div><div class="rh-assist-body"><small id="rh-assist-title"></small><b id="rh-assist-line"></b></div>';
+      stage.appendChild(el);
+    }
+    const cv = document.getElementById('rh-assist-cv');
+    if (cv && (cv.width !== 128 || cv.height !== 128)) { cv.width = 128; cv.height = 128; }
+    const titleEl = document.getElementById('rh-assist-title');
+    const lineEl = document.getElementById('rh-assist-line');
+    const col = o.col || (o.cid && G.cast && G.cast.color ? G.cast.color(o.cid) : null) || '#f0cc6e';
+    el.style.setProperty('--ac', col);
+    if (titleEl) titleEl.textContent = o.title || '인연 지원';
+    if (lineEl) lineEl.textContent = o.line || '';
+    if (cv && o.cid && G.portraits && typeof G.portraits.draw === 'function') {
+      try { G.portraits.draw(cv, o.cid, o.face || 'happy'); } catch (_) { /* 무시 */ }
+    }
+    el.hidden = false;
+    el.classList.add('on');
+    clearTimeout(H._assistT);
+    const ms = Math.max(800, Math.round((o.sec || 2.8) * 1000));
+    H._assistT = setTimeout(() => {
+      el.classList.remove('on');
+      H._assistHideT = setTimeout(() => { el.hidden = true; }, 260);
+    }, ms);
+    return el;
+  }
+
+  Object.assign(H, { draw, update, hurt, specialReady, setBoss, cutin, icon, heartImg, buildMini, syncButtons, setVisible, domHudOn, ensureDomHud, flashSave, showAssistCallout, syncDomQuest });
   G.hud = H;
 })();

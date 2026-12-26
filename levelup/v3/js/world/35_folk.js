@@ -25,17 +25,17 @@
   function room(kind, w, h, region) {
     const cx = w >> 1;
     const F = {
-      home: [['bed2', 2, 3], ['table', cx, 5], ['chair', cx - 1, 6], ['chair', cx + 2, 6], ['shelf', w - 3, 2], ['plant', 1, h - 3], ['window', 4, 1, { wall: true }], ['painting', cx + 2, 1, { wall: true }]],
-      bakery: [['counter', 2, 3, { v: 3, bw: 44, bh: 10 }], ['stove', w - 3, 2, { text: '돌 화덕. 안쪽에서 빵이 부풀고 있다.' }], ['shelf', w - 6, 2, { v: 'bread', text: '갓 구운 빵이 줄지어 식고 있다.' }], ['barrel', 1, h - 3], ['barrel', 2, h - 3], ['table', cx + 1, 6, { v: 'cloth' }], ['chair', cx, 7]],
-      elder: [['fireplace', 2, 2], ['clock', w - 3, 2, { wall: true }], ['bed2', w - 3, 4], ['shelf', cx, 2], ['table', cx - 1, 6], ['chair', cx - 2, 7], ['painting', 6, 1, { wall: true, v: '#6a8ab8' }]],
-      workshop: [['gears', 2, 3], ['desk', cx, 3], ['crate', w - 3, 3], ['crate', w - 2, 3], ['barrel', 1, h - 3], ['anvil', w - 4, 6], ['shelf', w - 3, h - 4]],
+      home: [['bed2', 2, 3], ['table', cx, 5], ['chair', cx - 1, 5, { v: 'right' }], ['chair', cx + 2, 5, { v: 'left' }], ['shelf', w - 3, 2], ['plant', 1, h - 3], ['window', 4, 1, { wall: true }], ['painting', cx + 2, 1, { wall: true }]],
+      bakery: [['counter', 2, 3, { v: 3, bw: 44, bh: 10 }], ['stove', w - 3, 2, { text: '돌 화덕. 안쪽에서 빵이 부풀고 있다.' }], ['shelf', w - 6, 2, { v: 'bread', text: '갓 구운 빵이 줄지어 식고 있다.' }], ['barrel', 1, h - 3], ['barrel', 2, h - 3], ['table', cx + 1, 6, { v: 'cloth' }], ['chair', cx, 6, { v: 'right' }]],
+      elder: [['fireplace', 2, 2], ['clock', w - 3, 2, { wall: true }], ['bed2', w - 3, 4], ['shelf', cx, 2], ['table', cx - 1, 6], ['chair', cx - 2, 6, { v: 'right' }], ['painting', 6, 1, { wall: true, v: '#6a8ab8' }]],
+      workshop: [['gears', 2, 3], ['desk', cx, 3], ['crate', w - 3, 3], ['crate', w - 2, 3], ['barrel', 1, h - 3], ['anvil', w - 4, 6], ['shelf', w - 2, h - 4, { v: 'sideR' }]],
       herbal: [['cauldron', cx, 4, { v: '#8ae07a' }], ['shelf', 1, 2, { v: 'jars' }], ['shelf', w - 3, 2, { v: 'jars' }], ['plant', 2, h - 3], ['plant', w - 3, h - 3], ['plant', 4, h - 3], ['table', cx + 2, 6]],
-      scholar: [['shelf', 1, 2], ['shelf', 4, 2], ['shelf', w - 3, 2], ['desk', cx, 4], ['bookpile', cx + 3, 5], ['bookpile', 2, h - 3], ['telescope', w - 3, h - 4]],
+      scholar: [['shelf', 1, 2], ['shelf', 4, 2], ['shelf', w - 3, 2], ['desk', cx, 4], ['bookpile', 2, 5], ['bookpile', 2, h - 3], ['telescope', w - 3, h - 4]],
       smith: [['anvil', cx, 4], ['stove', w - 3, 2, { text: '풀무 화덕. 숯이 빨갛게 숨 쉰다.' }], ['barrel', 1, h - 3], ['crate', w - 2, h - 3], ['shelf', 1, 2]],
-      fisher: [['barrel', 1, 3], ['barrel', 2, 3], ['crate', w - 3, 3], ['table', cx, 5], ['chair', cx - 1, 6], ['window', 4, 1, { wall: true, v: 'sea' }], ['painting', cx + 2, 1, { wall: true, v: '#3a7ad8' }], ['bed2', w - 3, h - 5]],
-      tavern: [['counter', 2, 3, { v: 3, bw: 44, bh: 10 }], ['table', cx + 1, 5, { v: 'cloth' }], ['chair', cx, 6], ['chair', cx + 3, 6], ['barrel', w - 2, 3], ['barrel', w - 2, 4], ['fireplace', w - 5, 2]],
+      fisher: [['barrel', 1, 3], ['barrel', 2, 3], ['crate', w - 3, 3], ['table', cx, 5], ['chair', cx - 1, 5, { v: 'right' }], ['window', 4, 1, { wall: true, v: 'sea' }], ['painting', cx + 2, 1, { wall: true, v: '#3a7ad8' }], ['bed2', w - 3, h - 5]],
+      tavern: [['counter', 2, 3, { v: 3, bw: 44, bh: 10 }], ['table', cx + 1, 5, { v: 'cloth' }], ['chair', cx, 5, { v: 'right' }], ['chair', cx + 3, 5, { v: 'left' }], ['barrel', w - 2, 3], ['barrel', w - 2, 4], ['fireplace', w - 5, 2]],
       chapel: [['altar', cx - 1, 2], ['pew', 2, 5], ['pew', w - 5, 5], ['lamp', 1, 2], ['lamp', w - 2, 2]],
-      tailor: [['mirror', 2, 3], ['wardrobe', w - 3, 2], ['table', cx, 5, { v: 'cloth' }], ['chair', cx - 1, 6], ['plant', 1, h - 3]],
+      tailor: [['mirror', 2, 3], ['wardrobe', w - 3, 2], ['table', cx, 5, { v: 'cloth' }], ['chair', cx - 1, 5, { v: 'right' }], ['plant', 1, h - 3]],
       music: [['harp', cx, 4], ['bench', 2, 6], ['shelf', w - 3, 2], ['plant', w - 2, h - 3]],
       empty: [['crate', 2, 3], ['shelf', w - 3, 2, { text: '먼지 속에 빈 액자 하나.' }], ['bed2', 2, h - 5, { v: '#8a8a8a' }]],
     }[kind] || [];

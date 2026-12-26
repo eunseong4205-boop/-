@@ -114,7 +114,11 @@
       return;
     }
     if (f('d5:boss') && !f('c5_tea')) { await veraTea(c, n); return; }
-    await c.say(n, ST.lines({ c5: ['비올라는 꼭 이겨야만 숨을 쉴 수 있다고 믿어요. 누구를? 세린을. 살아 있는지조차 모르는 사람을.', '마법은 빛에 모양을 입히는 일이에요. 그런데 백광은… 모양이 없어요. 그래서 늘 두려웠죠.'], c6: '천년제 하늘에 터진 순백의 광휘, 여기까지 다 보였어요. 세린이 처음 경지를 돌파하던 날과 똑같은 색이었어요.', c9: '밤의 성에서 무사히 돌아오면 따뜻한 차 한 잔 해요. 약속해 줘요.' }), { face: 'sad' });
+    await c.say(n, ST.lines({
+      c5: ['비올라는 꼭 이겨야만 숨을 쉴 수 있다고 믿어요. 누구를? 세린을. 살아 있는지조차 모르는 사람을.', '마법은 빛에 모양을 입히는 일이에요. 그런데 백광은… 모양이 없어요. 그래서 늘 두려웠죠.', '찻잔이 또 식었네요. 이곳 노을은 참 길어서, 시간이 멈춘 줄 알고 자꾸 차를 잊어버려요.'],
+      c6: ['천년제 하늘에 터진 순백의 광휘, 여기까지 다 보였어요. 세린이 처음 경지를 돌파하던 날과 똑같은 색이었어요.', '비올라가 무대 아래에서 한참 하늘만 봤다고 하더군요. 그 애가 제 힘의 한계를 인정한 건 처음일 거예요.'],
+      c9: ['밤의 성에서 무사히 돌아오면 따뜻한 차 한 잔 해요. 이번엔 받침 종이 말고, 새 찻잔으로.', '진실의 거울을 기억해요. 두려움을 직시하는 사람이 가장 늦게 무너지는 법이에요.']
+    }), { face: 'sad' });
   } });
   async function veraTea(c, n) {
     c.lock(true);
@@ -165,7 +169,7 @@
     await c.freeWhile(() => { t += 1 / 60; return hit.size >= ts.length || t > 12; });
     for (const x of ts) x.onHurt = null;
     c.lock(true);
-    if (hit.size >= ts.length) { await c.say(n, t.toFixed(1) + '초…? 말도 안 돼, 나는 ' + (t + 0.8).toFixed(1) + '초였는데.', { face: 'shock' }); await c.say(n, '…인정할게. 순백의 빛은 괜히 특별한 게 아니네. 짜증 나게.', { face: 'blush' }); c.flag('viola_lost'); c.bond('viola', 1); }
+    if (hit.size >= ts.length) { await c.say(n, t.toFixed(1) + '초…? 말도 안 돼, 나는 ' + (t + 0.8).toFixed(1) + '초였는데.', { face: 'shock' }); await c.say(n, '…인정할게. 순백의 빛은 괜히 특별한 게 아니네. 분하지만 말이야.', { face: 'blush' }); c.flag('viola_lost'); c.bond('viola', 1); }
     else await c.say(n, '거봐. 백광을 품었다고 다 빠른 건 아니야. …그래도 쏘는 자세는 나쁘지 않았어.', { face: 'smirk' });
     await c.say(n, '거울 연못 아래 「거꾸로 선 탑」에 갈 거지? 나도 내려갈 거야. 거기 세린 선배의 스물네 번째 기록이 남아 있대. 아무도 읽어 내지 못한 기록.', { face: 'normal' });
     await c.say(n, '착각하지 마. 따라가는 거 아니야. 마침 방향이 같을 뿐이니까.', { face: 'blush' });
@@ -291,7 +295,7 @@
     c.flag('c5_done'); c.flag('open:rainbow');
     await c.cinema(false);
     c.lock(false);
-    c.journal('카이론이 대륙의 모든 탑으로 방송했다. 흰빛을 가진 자는 천년성에 출두하라. 구름고래 누베가 천년제 초대장을 가져왔다.');
+    c.journal('카이론이 대륙의 모든 탑으로 방송했다. 백광을 가진 자는 천년성에 출두하라. 구름고래 누베가 천년제 초대장을 가져왔다.');
     await c.say('toria', '광장에 구름고래가 기다려. 준비되면 말 걸자.', { face: 'happy' });
     void rt;
   };

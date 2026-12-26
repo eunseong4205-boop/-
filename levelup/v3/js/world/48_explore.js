@@ -1013,7 +1013,7 @@
     '요리책. 「감자는 껍질째 굽는다.」 누군가 밑줄을 두 번 그었다.', '가계부. 올해 세금 칸만 빨간 잉크다.', '빛바랜 편지 묶음. 리본으로 묶여 있다. 읽지 않기로 한다.',
     '아이의 공책. 「커서 챔피언이 될 거다. 아니면 빵집.」', '농사 달력. 「검은 점이 보이는 날엔 씨를 뿌리지 않는다.」', '두꺼운 사전. 「각성: 빛의 겹이 차올라 그릇이 넓어짐. 용례 — 끝없이 ~하다.」',
     '낡은 지도. 지금보다 마을이 하나 더 그려져 있다. 이름 자리가 지워져 있다.', '빈 칸. 책 모양으로 먼지가 비어 있다. 누가 얼마 전에 빼 갔다.', '노래책. 「구름고래야 구름고래야」 장에만 손때가 묻었다.',
-    '장부. 숫자 옆마다 작은 그림. 웃는 얼굴, 우는 얼굴, 또 웃는 얼굴.', '뜨개질 책. 털실이 책갈피 대신 끼워져 있다.', '『징수 기사 되는 법』. 중간부터 찢겨 나갔다.',
+    '회계부. 숫자 옆마다 작은 그림. 웃는 얼굴, 우는 얼굴, 또 웃는 얼굴.', '뜨개질 책. 털실이 책갈피 대신 끼워져 있다.', '『징수 기사 되는 법』. 중간부터 찢겨 나갔다.',
   ];
   async function readEntry(c, id) {
     const e = D.LIBRARY[id]; if (!e) return;
@@ -1028,7 +1028,7 @@
       let v = fl[key];
       if (v == null) {
         const h = U.hash(key);
-        const pick = h % 100 < 60 ? G.lib.pick(s, { src: ['shelf', 'lib'], reg: m.palName, seed: h }) : null;
+        const pick = h % 100 < 80 ? G.lib.pick(s, { src: ['shelf', 'lib'], reg: m.palName, seed: h }) : null;
         v = fl[key] = pick ? pick.id : 'm' + (h % MUNDANE.length);
       }
       if (v[0] === 'm' && !D.LIBRARY[v]) { await c.narr(MUNDANE[+v.slice(1)] || MUNDANE[0]); return; }
@@ -1038,7 +1038,7 @@
     };
   }
   /** 블루 대도서관: 책장마다 한 갈래 */
-  const BLIB = ['world', 'history', 'tale', 'region', 'guide', 'beast', 'world', 'history', 'tale', 'region'];
+  const BLIB = ['guide', 'world', 'region', 'history', 'tale', 'beast', 'memoir', 'arcane', 'memoir', 'arcane'];
   const ORD = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'c10', 'c11', 'c12'];
   function libShelf(cat) {
     return async (c) => {

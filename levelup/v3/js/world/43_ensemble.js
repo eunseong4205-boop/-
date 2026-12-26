@@ -175,8 +175,8 @@
     await c.say(ka, '베르나가 가자고 했어. 나는 말렸어. …세 번쯤.', { face: 'sad' });
     await c.say(pk, '헤, 그린 꼬맹이들이네. 모래바다에서 사흘이면 말라 죽어. 우리 참새단 들어올래? 빨리 달리는 법, 숨는 법, 배고픔 참는 법. 수업료는 없어.', { face: 'smirk' });
     const k = await c.choice('아이들이 너를 본다.', ['집으로 돌려보낸다 (마리엔 아줌마에게 편지를 쓴다)', f('c4_pika') ? '피카에게 맡긴다 — 피카는 믿을 만하다' : '피카에게 맡긴다', '둘이 정하게 둔다']);
-    if (k === 0) { S().flags['ens:kids'] = 'home'; await c.say(be, '…치. 알았어. 대신 ' + sib() + '가 전설 되면 우리 얘기도 넣어 줘!', { face: 'sad' }); await c.say(pk, '현명하네. 집이 있는 애들은 집에 가야지.', { face: 'normal' }); }
-    else { S().flags['ens:kids'] = 'sparrow'; await c.say(pk, '좋아. 첫 수업: 발바닥은 모래보다 빨리. 둘째 수업: 절대 친구 주머니는 안 턴다.', { face: 'happy' }); await c.say(be, '참새단 베르나! 멋있다!', { face: 'happy' }); await c.say(ka, '…나는 참새단 카렐. 멋있…나?', { face: 'normal' }); c.bond('pika', 1); }
+    if (k === 0) { S().flags['ens:kids'] = 'home'; await c.say(be, '…그렇게까지 말하면 어쩔 수 없네. 대신 ' + sib() + '가 돌아오는 날, 광장에서 제일 먼저 마중 나갈 거야.', { face: 'sad' }); await c.say(pk, '현명하네. 집이 있는 애들은 집에 가야지. 모래바람은 낭만이 아니거든.', { face: 'normal' }); }
+    else { S().flags['ens:kids'] = 'sparrow'; await c.say(pk, '좋아. 첫째, 발바닥은 모래보다 가볍게. 둘째, 절대 친구 주머니는 안 턴다. 어길 거면 지금 돌아가.', { face: 'happy' }); await c.say(be, '오늘부터 참새단 베르나야! 모래바다 끝까지 제일 먼저 닿을 거야!', { face: 'happy' }); await c.say(ka, '…그럼 나는 참새단 회계 카렐이네. 굶지 않게 셈하는 것도 대장만큼 중요한 일이겠지.', { face: 'normal' }); c.bond('pika', 1); }
     c.journal('옐로에서 그린의 아이들, 베르나와 카렐을 만났다. ' + (S().flags['ens:kids'] === 'home' ? '집으로 돌려보냈다.' : '피카의 참새단에 들어갔다.'));
   } });
   // 3) 헤미아와 비올라 — 퍼플 (5장)
@@ -187,7 +187,7 @@
     await c.say(vi, '빌리는 거나 뺏는 거나. 결국 내 손에 있으면 되잖아.', { face: 'smirk' });
     const k = await c.choice('헤미아가 도와 달라는 눈으로 본다.', ['같이 읽으면 된다 — 둘 다 세린을 알고 싶은 거잖아', '헤미아 편 — 책은 도서관 것이다', '비올라 편 — 기록은 깨라고 있는 것']);
     if (k === 0) { S().flags['ens:book'] = 'shared'; await c.say(vi, '…같이? 흥. 그럼 네가 읽는 속도 맞춰. 나 빨라.', { face: 'smirk' }); await c.say(he, '저, 저도 빨라요. 수수께끼면요.', { face: 'smile' }); await c.narr('두 사람이 책 한 권에 머리를 맞댔다. 세린의 학적부 마지막 장: 「얼음 나라에 편지를 두고 옴. 녹지 않게.」'); }
-    else if (k === 1) { S().flags['ens:book'] = 'library'; await c.say(vi, '치사해. 좋아, 혼자 찾을 거야.', { face: 'angry' }); }
+    else if (k === 1) { S().flags['ens:book'] = 'library'; await c.say(vi, '…규칙만 내세우다니, 융통성 없기는. 좋아, 도서관 도움 없이 내 실력으로 찾아내지.', { face: 'angry' }); }
     else { S().flags['ens:book'] = 'viola'; await c.say(he, '…아, 알겠어요. 대신 흠집 내면 안 돼요.', { face: 'sad' }); await c.say(vi, '흠집은 기록에만 내.', { face: 'smirk' }); }
     c.journal('퍼플에서 헤미아와 비올라가 세린의 학적부를 두고 부딪쳤다.');
   } });
@@ -205,7 +205,7 @@
   scene({ id: 'edel', ch: 'c7', town: 'white', cond: () => !!v('ens:rud'), async play(c) {
     const ed = spawnBy(c, 'edel', -2, -1, 'right'), ru = spawnBy(c, 'rud', 2, -1, 'left');
     if (v('ens:rud') === 'doubt') {
-      await c.say(ru, '백은 기사님. 이거 보세요. 징수 대장 사본이에요. 탑마다 「허용 손실」이라는 칸이 있어요. 사람 수로.', { face: 'sad' });
+      await c.say(ru, '백은 기사님. 이거 보세요. 징수 원부 사본이에요. 탑마다 「허용 손실」이라는 칸이 있어요. 사람 수로.', { face: 'sad' });
       await c.say(ed, '…허용 손실. 성녀님의 병동에 오는 아이들 수와 같소. 한 명도 틀리지 않소.', { face: 'sad' });
       const k = await c.choice('에델이 문서에서 눈을 떼지 못한다.', ['성녀님께 직접 여쭤보라고 한다', '성녀님도 모르실 수 있다고 한다']);
       S().flags['ens:edel'] = 'doubt';
@@ -248,7 +248,7 @@
     if (be) await c.say(be, '나랑 카렐이 굴렸어! 통이 우리보다 컸어!', { face: 'happy' });
     const k = await c.choice('피카가 기름통 뚜껑을 두드린다.', ['등불을 같이 채운다', '골디에게 돌려주라고 한다']);
     if (k === 0) { S().flags['ens:lamps'] = 'oil'; c.sfx('lamp'); await c.narr('등불 스무 개에 기름을 부었다. 밤의 도시 거리가 한 줄로 환해졌다. 창문마다 얼굴이 하나씩 내다봤다.'); await c.say(pk, '빌린 거야. 갚을 거야. 언젠가. 대륙이 밝아지면.', { face: 'happy' }); c.bond('pika', 1); }
-    else { S().flags['ens:lamps'] = 'return'; await c.say(pk, '…치. 알았어. 대신 골디 영감한테 등불 기름값 내라고 편지 쓸 거야. 받는 사람: 금화왕. 보내는 사람: 참새.', { face: 'smirk' }); }
+    else { S().flags['ens:lamps'] = 'return'; await c.say(pk, '…뭐, 네 말이 맞을지도. 대신 골디 영감한테 등불 기름값 청구서라도 보내야겠어. 받는 사람 금화왕, 보내는 사람 참새.', { face: 'smirk' }); }
     c.journal('블랙에서 피카와 등불 거리의 기름을 두고 이야기했다.');
   } });
   // 8) 발사대의 사람들 — 알록달록 곶 (10장)
@@ -269,7 +269,7 @@
       i++;
     }
     c.flag('ens:gathered'); S().flags['ens:gatherN'] = cast.length;
-    await c.say('toria', '찍… 이 사람들, 다 네가 길에서 만난 사람들이야. 네가 모은 게 레벨만은 아니었네.', { face: 'happy' });
+    await c.say('toria', '찍… 이 사람들, 다 네가 길에서 만난 사람들이야. 네가 쌓아 온 게 위계만은 아니었네.', { face: 'happy' });
     c.journal('발사대에 길 위에서 만난 사람들 ' + cast.length + '명이 모였다.');
   } });
 
@@ -352,7 +352,7 @@
     ['rud', () => v('ens:rud') === 'doubt', '(목소리) 서쪽 이상 없음! 동쪽도 이상 없음! …가서 이상 없게 만들고 와!'],
     ['edel', () => v('ens:edel') === 'doubt', '(목소리) 백은 기사 에델, 명을 내리오. 살아서 돌아오시오. 이것만은 어기지 마시오.'],
     ['luce', () => f('ens:compass'), '(목소리) 바늘이 너를 가리켜! 아빠 배도 거기 있어!'],
-    ['berna', () => !!v('ens:kids'), '(목소리) ' + '전설! 전설! 전설!' + ' …카렐도 소리 질러!'],
+    ['berna', () => !!v('ens:kids'), '(목소리) ' + '돌아와, 꼭! 네가 돌아오면 우리도 그 이야기에 이름 올릴 거야!' + ' …카렐도 한마디 해!'],
     ['hemia', () => v('ens:book') === 'shared', '(목소리) 세, 세 번째 줄 비워 뒀어요! 돌아와서 쓰세요!'],
   );
   G.ensemble = { SCENES, NEWS };

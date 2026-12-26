@@ -107,7 +107,12 @@
     c.flag('met:volkan');
     if (!f('c2_letter')) { await volkanLetter(c, n); return; }
     if (f('c2_extractor') && !f('c2_done')) { await volkanFarewell(c, n); return; }
-    const k = await c.choice(ST.lines({ c2: '뭐냐. 망치 식는다.', c4: '왔냐. 검 좀 보자.', default: '뭐냐.' }), ['물건을 산다 · 검을 두드린다', '에벨린 할머니 이야기', '그만둔다'], { who: 'volkan', name: '볼칸 아저씨' });
+    const k = await c.choice(ST.lines({
+      c2: ['용건이 뭐냐. 화로 불 꺼지기 전에 빨리 말해라.', '또 왔군. 망치 식기 전에 필요한 것만 골라라.', '손목에 힘은 좀 붙었냐? 볼일 있으면 말해 봐.'],
+      c4: ['왔냐. 네 검 좀 보자 — 가죽이 벌써 해졌군.', '먼 길 돌다 왔나 보네. 몸 성하면 됐다, 용건은?', '오, 살아 있었구나. 필요한 거 있으면 편히 말해.'],
+      c8: ['그래, 살아 돌아왔군. 쇠가 울기 전에 용건이나 들어 보지.', '볼트 영감은 잘 있더냐? 그 양반도 고집 하나는 내 망치만 못하지.'],
+      default: ['뭐냐. 불꽃 식기 전에 용건부터 말해라.', '왔으면 들어가 앉아. 잠깐 숨 돌려도 된다.']
+    }), ['물건을 산다 · 검을 두드린다', '에벨린 할머니 이야기', '그만둔다'], { who: 'volkan', name: '볼칸 아저씨' });
     if (k === 0) await c.shop('red');
     else if (k === 1) await c.say(n, ST.lines({ c2: '초록 창 얘기? …그 창은 부러진 적 없다. 983년에 내가 날을 세웠으니까 안다. 부러진 게 아니라, 내려놓은 거다.', c6: '천년제에서 하얀 불꽃이 터졌다며. 에벨린이 그 긴 세월 무슨 약속을 지켰는지, 이제 너도 알 때가 됐겠지.', c9: '밤의 성까지 갔다고? 에벨린 제자답다. 걔도 겁이 없었지.' }));
   } });
@@ -175,7 +180,11 @@
       await c.say(n, '…동생들이 아파. 빛바램병. 기사단 봉급이 아니면 약값을 못 내. 그러니까 나한테 묻지 마.', { face: 'angry' });
       return;
     }
-    await c.say(n, '광산 안에서 숫자가 안 맞아. 들어간 빛이랑 올라간 빛이. 어디로 새는 거지…', { face: 'think' });
+    await c.say(n, U.pick([
+      '광산 안에서 숫자가 안 맞아. 들어간 빛이랑 천년성으로 올라간 빛이. 어디로 새는 거지…',
+      '동생들 약값 때문에 눈을 감아 보려 했는데, 이 숫자를 보고는 못 넘어가겠어.',
+      '부단장님이 내민 보고서 양식엔 광부 이름이 하나도 없어. 전부 「채광 단위」로만 적혀 있어.'
+    ]), { face: 'think' });
   } });
   async function rudEscort(c, n) {
     c.lock(true);
@@ -258,7 +267,7 @@
 
   // 레드 주민들
   ST.folk('world', { name: '대장장이 견습', folk: 'smith', x: X0 + 8, y: Y0 + 8, wander: 10, barks: ['땅! 땅! 땅!'], lines: { c2: ['볼칸 아저씨는 망치 소리로 사람을 알아봐. 너는… 아직 소리가 없대.', '레드 사람은 인사가 짧아. 「왔어?」 그게 다야.'], c3: ['광산이 풀려서 쇠가 다시 들어와. 망치가 신났어.'] } });
-  ST.folk('world', { name: '광부의 아내', folk: 'farmerw', x: X0 + 16, y: Y0 + 16, wander: 16, lines: { c2: ['우리 남편이 광산에 들어간 지 석 달째야. 편지 한 장이 없어.', '기사들이 그러는데, 빛을 조금만 짜면 금이 더 나온대. 사람이 레몬도 아니고.'], c3: () => S().flags.c2_route ? '남편이 돌아왔어! 머리는 하얘졌지만… 돌아왔어.' : '…' } });
+  ST.folk('world', { name: '광부의 아내', folk: 'farmerw', x: X0 + 16, y: Y0 + 16, wander: 16, lines: { c2: ['우리 남편이 광산에 들어간 지 석 달째야. 편지 한 장이 없어.', '기사들이 그러는데, 빛을 조금만 짜면 금이 더 나온대. 사람이 레몬도 아니고.'], c3: () => S().flags.c2_route ? '남편이 돌아왔어! 머리는 하얘졌지만… 돌아왔어.' : '아직도 소식이 없어. 밤마다 굴 쪽에서 망치 소리 대신 기계 윙윙거리는 소리만 들리더니…' } });
   ST.folk('world', { name: '떠돌이 상인', folk: 'merchant', x: X0 + 14, y: Y0 + 11, lines: { c2: ['블루 가는 길이 막혀서 물건이 안 들어와. 옐로 금화만 잔뜩 쌓였지.'], c3: ['길이 뚫렸다! 이제 블루 물건이 다시 들어와.'] } });
 
   // 아스텔 박사 (관측소)
@@ -338,14 +347,15 @@
     await c.say('toria', '…유리관 속에… 다 사람이야. 살아 있는 사람들이잖아…!', { face: 'cry' });
     const rud = c.spawn({ cid: 'rud', x: (X + 3) * TS, y: (Y + 10) * TS });
     await c.move(rud, (X + 7) * TS, (Y + 7) * TS, { speed: 70 });
-    await c.say('rud', '……', { face: 'shock' });
-    await c.narr('루드가 기계 옆에 떨어진 두꺼운 대장을 줍는다. 페이지를 넘기는 손이 점점 빨라진다.');
+    await c.say('rud', '…아니, 이 관들이 왜 광부들한테 꽂혀 있는 거지. 빛이 밖으로 새는 게 아니야, 사람 몸에서 직접 빨아내고 있어.', { face: 'shock' });
+    await c.narr('루드가 기계 옆에 떨어진 두꺼운 징수 원부를 줍는다. 잉크가 번진 난을 짚어 내려가는 손끝이 점점 빨라진다.');
     await c.say('rud', '들어간 빛이랑 천년성으로 올라간 빛이 안 맞아.', { face: 'normal' });
-    await c.say('rud', '삼분의 일이 비어. …부단장님 인장이 찍힌 개인 금고로.', { face: 'angry' });
-    await c.say('rud', '숫자는 거짓말 안 해. 그런데… 사람은 해.', { face: 'cry' });
+    await c.say('rud', '삼분의 일이 비어 있어. …전부 부단장님 인장이 찍힌 개인 금고로 빠졌어. 마을에 부족분을 떠넘겨 놓고, 정작 광부들 뼈에서 짜낸 빛을 뒤로 챙긴 거야.', { face: 'angry' });
+    await c.say('rud', '…우리 동생들, 마을 성광이 말라서 빛바램병을 앓은 거였어. 난 그 약값을 벌겠다고, 내 손으로 이 봉납 왜곡의 세목을 정리하고 있었던 거고.', { face: 'cry' });
+    await c.say('rud', '숫자는 거짓말 안 해. 그런데… 사람은 그 숫자를 찢어서 동생들 약병에 팔아먹고 있었어.', { face: 'cry' });
     const rt = ST.route();
     let ally = null;
-    if (rt === 'dawn') { ally = c.spawn({ cid: 'lea', x: (X + 16) * TS, y: (Y + 10) * TS }); await c.move(ally, (X + 12) * TS, (Y + 7) * TS, { speed: 80 }); await c.say('lea', '늦었네, 흰빛. …루드?', { face: 'shock' }); await c.say('rud', '…누나?', { face: 'shock' }); await c.say('lea', '…3년 만이네. 키 컸다.', { face: 'sad' }); }
+    if (rt === 'dawn') { ally = c.spawn({ cid: 'lea', x: (X + 16) * TS, y: (Y + 10) * TS }); await c.move(ally, (X + 12) * TS, (Y + 7) * TS, { speed: 80 }); await c.say('lea', '늦었네, 백광. …루드?', { face: 'shock' }); await c.say('rud', '…누나?', { face: 'shock' }); await c.say('lea', '…3년 만이네. 키 컸다.', { face: 'sad' }); }
     else if (rt === 'order') { await c.say('rud', '카시안 님께 드릴 증거로 충분해. 이거면 부단장님도 끝이야.', { face: 'normal' }); }
     else { ally = c.spawn({ cid: 'midnight', x: (X + 14) * TS, y: (Y + 6) * TS }); c.emote(ally, '♪'); await c.say('midnight', '흐음. 맛있는 냄새가 나는군. 짜낸 빛은 늘 조금 쓰지만.', { face: 'smirk', name: '검은 고양이' }); await c.say('toria', '세상에, 고양이가 말을 하잖아?!', { face: 'shock' }); await c.say('midnight', '다람쥐도 말을 하잖나. 피차 일반이지.', { face: 'smile', name: '검은 고양이' }); }
     c.music('danger');
@@ -363,7 +373,7 @@
       await c.narr('톱니가 멈추고, 유리관이 차례로 깨진다. 광부들이 기침을 하며 눈을 뜬다.\n빼앗긴 빛이 무지개처럼 흩어져 주인에게 돌아간다.');
       await c.say('rud', '…문서가 불에 탔어. 증거가…', { face: 'shock' });
       if (ally) await c.say('lea', '증거는 여기 서 있잖아. 광부 스물세 명이. 루드, 기사 옷 벗어. 누나랑 가자.', { face: 'smile' });
-      await c.say('rud', '………', { face: 'sad' });
+      await c.say('rud', '…숫자로는 늘 이길 줄 알았는데. 결국 내 동생들 약값까지 이 기계가 짜낸 숨결이었어.', { face: 'sad' });
       await c.narr('루드가 가슴의 기사단 휘장을 뜯어, 부서진 기계 위에 올려놓는다.');
       await c.say('rud', '숫자를 셀 줄 아는 새벽단원도 하나쯤 있어야겠지.', { face: 'smile' });
       c.flag('rud_dawn'); c.bond('rud', 2); c.bond('lea', 2);
@@ -391,7 +401,7 @@
       c.flag('rud_night'); c.flag('met:midnight_cat'); c.bond('midnight', 1);
     }
     c.flag('c2_extractor'); c.exp(60);
-    c.journal(k === 0 ? '황금 광산의 빛 착즙기를 부쉈다. 루드가 기사단을 떠나 누나 레아의 새벽단에 들었다.' : k === 1 ? '빛 착즙기를 멈추고 그라우스의 횡령 장부를 카시안에게 보냈다. 루드가 증인이 되었다.' : '검은 고양이가 착즙기 속 빛을 삼켰다. 그라우스의 금은 루드네 문 앞에 약상자로 놓였다. 아무도 누가 했는지 모른다.');
+    c.journal(k === 0 ? '황금 광산의 빛 착즙기를 부쉈다. 루드가 기사단을 떠나 누나 레아의 새벽단에 들었다.' : k === 1 ? '빛 착즙기를 멈추고 그라우스의 횡령 원부를 카시안에게 보냈다. 루드가 증인이 되었다.' : '검은 고양이가 착즙기 속 빛을 삼켰다. 그라우스의 금은 루드네 문 앞에 약상자로 놓였다. 아무도 누가 했는지 모른다.');
     await c.say('toria', '…이제 볼칸 아저씨한테 돌아가자. 화약도 넉넉히 챙겼으니까.', { face: 'sad' });
     await c.cinema(false);
     c.camFree();

@@ -62,10 +62,14 @@
       c.music('home');
       // 토리아가 침대에서 뛴다
       const tori = c.spawn({ cid: 'toria', x: px(3), y: py(5), name: '토리아' });
-      const gm = c.who('evelyn') || c.spawn({ cid: 'evelyn', x: px(10), y: py(3) });
-      gm.x = px(10); gm.y = py(3); gm.dir = 'up';
-      gm.forceAnim = 'cast'; gm.forceFps = 3;
+      const gm = c.who('evelyn') || c.spawn({ cid: 'evelyn', x: px(10), y: py(3), noEnter: true });
+      gm.x = px(10); gm.y = py(3); gm.dir = 'up'; gm.baseDir = 'up';
+      gm.forceAnim = null; gm.state = 'idle'; gm.vx = gm.vy = 0;
       await c.fade(false, { sec: 1.2 });
+      if (G.fx) {
+        G.fx.part({ x: px(10), y: py(2), z: 12, vy: -8, vz: 10, g: 0, life: 1.1, col: '#fff4e0', size: 2 });
+        G.fx.part({ x: px(10) + 3, y: py(2) + 1, z: 9, vy: -6, vz: 9, g: 0, life: 1.2, col: '#ffd2a0', size: 1 });
+      }
       await c.jump(tori, 10); await c.jump(tori, 12);
       await c.say('toria', '어이, 일어나! 해가 벌써 창틀까지 기어올랐다고!', { face: 'happy' });
       await c.jump(tori, 10);
@@ -80,6 +84,7 @@
       await c.say('evelyn', '이제 깼나. 아이고, 벌써 열여섯이네. …세월 참 물 흐르듯 간다.', { face: 'smile' });
       await c.say('evelyn', '얼른 밥 무라. 옥수수빵 세 개 구워 놨다. 토리아 니는 하나만 무라, 저번처럼 싹 다 훔쳐 묵지 말고.');
       await c.say('toria', '흥, 내 몫 하나랑 맛보기 하나랑… 딱 두 개만 먹을 거거든!', { face: 'smirk' });
+      gm.baseDir = 'left';
       await c.move(gm, px(9), py(5));
       c.face(gm, 'hero');
       await c.wait(0.4);
@@ -89,7 +94,7 @@
       await c.say('evelyn', '…오늘은 때가 됐응께.', { face: 'sad' });
       await c.cinema(false);
       c.lock(false);
-      tori.dead = true; ST.join('toria');
+      tori._noFade = true; tori.dead = true; ST.join('toria');
       c.quest('main', 'on');
     });
   };
@@ -130,7 +135,7 @@
     await c.wait(0.9);
     c.sfx('heartbeat');
     await c.wait(0.6);
-    // 흰빛
+    // 백광
     c.flash('#fff', 1.2); c.sfx('white'); c.shake(4, 0.8);
     G.fx.ring(p.x, p.y - 12, '#ffffff', 60, 1, 3); G.fx.glow(p.x, p.y - 14, '#ffffff', 50, 60);
     if (G.light) G.light.flare(p.x, p.y, 160, 2);
@@ -142,7 +147,7 @@
     c.sfx('rumble');
     await c.say('toria', '어, 어?! 방금 봤어? 검이… 빛이 새하얘! 눈이 다 부실 정도야!', { face: 'shock' });
     await c.wait(0.4);
-    await c.say('evelyn', '…………', { face: 'closed' });
+    await c.say('evelyn', '…숨이 턱 끝까지 차오르는구나. 이 날이 이리 빨리 올 줄은.', { face: 'closed' });
     await c.say('evelyn', '…역시 니 손에서 눈을 뜨는구나.', { face: 'sad' });
     c.music('mother');
     const k = await c.choice('검이 손 안에서 맥박처럼 뛴다. 어떻게 할까?', [
@@ -160,7 +165,7 @@
     await c.say('evelyn', '밥 묵고 마당에 나가서 한 번 휘둘러 봐라. 허수아비 세 개 세워 놨다. 짧게 치면 베기, 꾹 눌렀다 놓으면 한 바퀴 돌며 베기. 몸을 굴려 피하는 것도 잊지 말고.');
     await c.cinema(false);
     c.lock(false);
-    c.journal('생일 아침, 장롱 속에서 [y]시작의 검[/]을 찾았다. 쥐자 흰빛이 터졌다. 할머니는 「니 엄마 거였다」고 했다.');
+    c.journal('생일 아침, 장롱 속에서 [y]시작의 검[/]을 찾았다. 쥐자 눈부신 백광이 터졌다. 할머니는 「니 엄마 거였다」고 했다.');
   }
 
   /* ═════════ 마당 수련 ═════════ */
@@ -193,15 +198,15 @@
       s.flags.c1_trained = true;
       G.script.run(async (c) => {
         await c.cinema(true);
-        const gm = c.spawn({ cid: 'evelyn', x: px(X0 + 4), y: py(Y0 + 6), dir: 'down', look: G.cast.get('evelyn').look, name: '에벨린 할머니' });
+        const gm = c.spawn({ cid: 'evelyn', x: px(X0 + 4), y: py(Y0 + 6), dir: 'down', look: G.cast.get('evelyn').look, name: '에벨린 할머니', noEnter: true });
         await c.move(gm, px(X0 + 4), py(Y0 + 8));
         c.face(gm, 'hero');
-        await c.say('evelyn', '……', { face: 'closed' });
+        await c.say('evelyn', '…오랜만에 다시 듣는 맑은 검끝 소리구나.', { face: 'closed' });
         await c.say('evelyn', '허리가 곧네. 발이 가볍고. 누구 닮았는지 모르겠다.', { face: 'smile' });
         await c.say('toria', '어머, 할머니 방금 웃으셨다! 십 년에 한 번 나오는 얼굴인데!', { face: 'happy' });
         await c.say('evelyn', '시끄럽다. …{n:아/야}, 마을 한 바퀴 돌고 온나. 마리엔한테 인사하고, 이장한테도. 노아도 보고 오고.');
         await c.say('evelyn', '그라고… 광장 탑 근처는 오늘 가지 마래이. 기사들이 온다 카더라.', { face: 'sad' });
-        await c.move(gm, px(X0 + 4), py(Y0 + 6)); gm.dead = true;
+        await c.move(gm, px(X0 + 4), py(Y0 + 6)); gm._noFade = true; gm.dead = true;
         c.exp(10);
         c.journal('마당에서 허수아비를 베었다. 할머니가 웃었다(토리아 말로는 십 년 만).');
       });
@@ -227,10 +232,10 @@
     c.sfx('rumble'); c.shake(2, 1);
     await c.say('toria', '어? 발밑이… 흔들리고 있어!', { face: 'shock' });
     // 기사단이 들어온다
-    const k1 = c.spawn({ x: px(P.x + 12), y: py(P.y + 1), look: G.cast.folk('knight'), name: '징수 기사' });
-    const k2 = c.spawn({ x: px(P.x + 13), y: py(P.y), look: G.cast.folk('knight'), name: '징수 기사' });
-    const gr = c.spawn({ cid: 'graus', x: px(P.x + 14), y: py(P.y + 1), look: G.cast.get('graus').look, name: '그라우스' });
-    const cs = c.spawn({ cid: 'cassian', x: px(P.x + 15), y: py(P.y + 2), look: G.cast.get('cassian').look, name: '카시안' });
+    const k1 = c.spawn({ x: px(P.x + 12), y: py(P.y + 1), look: G.cast.folk('knight'), name: '징수 기사', noEnter: true });
+    const k2 = c.spawn({ x: px(P.x + 13), y: py(P.y), look: G.cast.folk('knight'), name: '징수 기사', noEnter: true });
+    const gr = c.spawn({ cid: 'graus', x: px(P.x + 14), y: py(P.y + 1), look: G.cast.get('graus').look, name: '그라우스', noEnter: true });
+    const cs = c.spawn({ cid: 'cassian', x: px(P.x + 15), y: py(P.y + 2), look: G.cast.get('cassian').look, name: '카시안', noEnter: true });
     c.camOn(gr, 3);
     await c.all(c.move(k1, px(P.x + 4), py(P.y + 1)), c.move(k2, px(P.x + 4), py(P.y - 1)), c.move(gr, px(P.x + 6), py(P.y)), c.move(cs, px(P.x + 8), py(P.y + 2)));
     // 마을 사람들이 모인다
@@ -240,11 +245,11 @@
     const lyra = c.spawn({ cid: 'lyra', x: px(P.x - 6), y: py(P.y - 2), look: G.cast.get('lyra').look, name: '리라', dir: 'right' });
     c.face('hero', 'right');
     await c.say('graus', '그린 마을 주민들은 들으라.', { face: 'normal' });
-    await c.say('graus', '천년 방위령 제9조에 따라, 올해 그린 마을의 부족분 [y]일백팔십만[/]을 [r]특별 징수[/]한다.', { face: 'smirk' });
+    await c.say('graus', '천년 방위령 제9조에 따라, 올해 그린 마을에 배정된 성광 봉납 부족분 [y]백팔십 단위[/]를 [r]특별 징수[/]한다.', { face: 'smirk' });
     await c.say('graus', '걱정 마라. 아프지 않다. 조금 졸릴 뿐이다.', { face: 'smirk' });
     c.emote(vill[0], '!'); c.emote(vill[2], '…');
     await c.say('verdex', '부단장님! 이미 목표의 일곱 할을 냈습니다! 아이들이…', { face: 'sad', name: '베르덱스 이장' });
-    await c.say('graus', '대장은 일곱 할을 기억하지 않는다. 기록은 모자란 세 할을 기억하지.', { face: 'normal' });
+    await c.say('graus', '징수 원부는 바친 일곱 할을 기억하지 않는다. 오직 모자란 세 할만을 추궁할 뿐.', { face: 'normal' });
     // 탑이 빛을 빨아들인다
     c.cam(tw.x, tw.y - 40, 2);
     await c.wait(1);
@@ -265,7 +270,7 @@
     for (let i = 0; i < 30; i++) G.fx.part({ x: tw.x, y: tw.y - 100, z: 6, vx: (p.x - tw.x) * 1.4 + (Math.random() - 0.5) * 30, vy: (p.y - tw.y + 100) * 1.4, g: 0, life: 0.7, col: '#ffffff', size: 1, glow: true });
     await c.wait(0.6);
     c.face(gr, 'hero'); c.emote(gr, '!');
-    await c.say('graus', '…흰빛?', { face: 'shock' });
+    await c.say('graus', '…백광? 설마, 순백의 빛인가?', { face: 'shock' });
     await c.say('graus', '탑의 빛이 역류했다. 저 아이가 끌어당겼어. 하, 하하…', { face: 'smirk' });
     await c.say('graus', '등급 없는 백광은 천년성의 재산이다. [r]잡아라.[/]', { face: 'angry' });
     c.music('battle');
@@ -356,7 +361,7 @@
     await c.say('cassian', '…도망치지 않겠다는 건가.', { face: 'normal' });
     await c.say('cassian', '좋다. 챔피언의 이름으로 — 이 자를 [y]등급 후보[/]로 등록한다. 이 빛은 심사가 끝날 때까지 누구의 재산도 아니다.', { face: 'normal' });
     await c.say('graus', '카시안…! 이 일은 챔피언께 보고하겠다.', { face: 'angry' });
-    await c.say('cassian', '저도 그러려던 참입니다. 오늘 징수 장부와 함께요. 일곱 할을 냈다는 이장의 말, 저도 들었으니까.', { face: 'smirk' });
+    await c.say('cassian', '저도 그러려던 참입니다. 오늘 징수 원부와 함께요. 일곱 할을 냈다는 이장의 말, 저도 들었으니까.', { face: 'smirk' });
     c.face(A.gr, 'hero');
     await c.say('graus', '…후보라. 심사에서 떨어지면 네 빛은 탑이 다 먹는다. 기억해 둬라, 하얀 아이야.', { face: 'smirk' });
     await c.move(A.gr, A.gr.x + 120, A.gr.y); A.gr.dead = true;
@@ -524,7 +529,7 @@
     if (gm) { gm.forceAnim = 'sit'; }
     await c.say('evelyn', '…니 엄마 이름은 [w]세린[/]이다.', { face: 'sad' });
     await c.say('evelyn', '백광으로 경지를 돌파하던 사람. 천 년에 겨우 셋 난다는 그릇의, 세 번째 아이.');
-    await c.say('toria', '………', { face: 'sad' });
+    await c.say('toria', '…세린. 할머니 입에서 그 이름 처음 들어 봐.', { face: 'sad' });
     await c.say('evelyn', '살아 있는지, 이미 먼 별이 됐는지 나도 모른다. 열여섯 해 전, 니를 내 품에 안겨 두고 홀로 하늘로 올라갔응께.');
     await c.say('evelyn', '니 아비는…', { face: 'closed' });
     await c.wait(1.2);

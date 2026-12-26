@@ -86,7 +86,12 @@
     c.flag('met:goldy');
     if (!f('c4_goldy')) { await goldyFirst(c, n); return; }
     if (f('d4:boss') && !f('c4_eye')) { await goldyEye(c, n); return; }
-    const k = await c.choice(ST.lines({ c4: '또 왔군. 시간도 돈이다. 용건은?', c9: '천년성까지 간다고? 이자는 나중에 받지.' }), ['주사위를 굴린다 (도박)', '세린 이야기', '그만둔다'], { who: 'goldy', name: '금화왕 골디' });
+    const k = await c.choice(ST.lines({
+      c4: ['또 왔군. 여기선 침묵에도 자릿세가 붙는다. 용건부터 꺼내라.', '주사위 소리는 듣기 좋지만, 빈손인 손님과는 이야기가 짧아진다.', '거래라면 언제든 환영이지. 단, 외상은 연 삼십 퍼센트다.'],
+      c6: ['천년제? 구경은 즐겁더군. 사람이 들뜰 때 금화가 제일 잘 굴러가거든.', '기둥이 부러졌을 때 표정들 말이야 — 돈 주고도 못 볼 구경이었다.'],
+      c9: ['천년성까지 가겠다고? 목숨이 담보라면 이자는 꽤 세게 붙여야겠군.', '사막 바람이 밤 냄새를 실어 오더군. 살아 돌아오면 술 한 잔쯤은 내가 사지.'],
+      default: ['또 왔군. 시간도 금화다. 용건은?']
+    }), ['주사위를 굴린다 (도박)', '세린 이야기', '그만둔다'], { who: 'goldy', name: '금화왕 골디' });
     if (k === 0) await dice(c, n);
     else if (k === 1) await c.say(n, f('c4_eye') ? '세린? 그 여자는 나한테 빚진 게 없어. 오히려 내가 졌지. 평생 처음으로 공짜를 받아 봤으니까.' : '거래가 끝나면 말해 주지. 공짜는 없어.', { face: 'smirk' });
   } });
@@ -97,7 +102,7 @@
     await c.say(n, '어서 와, 백광의 손님. 소문이 금화보다 빠르군. 그린에서 탑을, 레드에서 기계를, 블루에서 부두를 시끄럽게 했다며.', { face: 'smirk' });
     await c.say(n, '나는 금화왕 골디. 사천왕 노랑의 자리. 여기선 모든 것에 값이 있다. 빛도, 이름도, 슬픔도.', { face: 'smirk' });
     const b = buddy();
-    if (b === 'cassian') { await c.say('cassian', '감찰관의 직권으로 성광 이자 내역 열람을 요구합니다.', { face: 'normal' }); await c.say(n, '감찰? 얼마든지. 열람료는 금화 백만이다. 법에 적혀 있지. 제7조. 세상에 공짜는 없어.', { face: 'smile' }); await c.say('cassian', '………', { face: 'angry' }); }
+    if (b === 'cassian') { await c.say('cassian', '감찰관의 직권으로 성광 이자 내역 열람을 요구합니다.', { face: 'normal' }); await c.say(n, '감찰? 얼마든지. 열람료는 금화 백만이다. 법에 적혀 있지. 제7조. 세상에 공짜는 없어.', { face: 'smile' }); await c.say('cassian', '…열람료 백만이라니. 법을 방패 삼아 장사를 하는군.', { face: 'angry' }); }
     if (b === 'rud') { await c.say('rud', '성광 이자율 연 삼십 퍼센트. 그걸 갚느라 아이들이 빛을 팝니다. 다 맞춰 봤어요. 합법이라지만… 사람이 죽습니다.', { face: 'angry' }); await c.say(n, '셈이 빠른 새벽단원이라니, 드물군. 허나 합법이면 된 거다, 꼬마.', { face: 'smirk' }); if ((S().party || []).includes('lea')) { await c.say('lea', '그 잘난 합법의 탑을 우리는 벌써 셋이나 베어 넘겼어. 다음엔 네 금고 차례일지도 모르지.', { face: 'smirk' }); await c.say(n, '…레아. 기사단 명부 맡던 그 레아로군. 너한테 걸린 현상금도 쏠쏠하지만, 오늘은 손님이니 거스름돈 삼아 넘겨 두지.', { face: 'smile' }); } }
     if (b === 'lyra') { await c.say(n, '음유시인 리라. 네 노래는 꽤 비싸게 팔리더군. 세금 좀 내지 그래?', { face: 'smile' }); await c.say('lyra', '노래는 공짜예요. 듣는 사람들이 알아서 울어 줄 뿐이거든요.', { face: 'smirk' }); }
     await c.say(n, '거래하자. 서쪽 모래바다의 [y]태양 피라미드[/]. 거기 「태양의 눈」이라는 렌즈가 있다. 빛을 한 점에 모으는 물건.', { face: 'normal' });
@@ -135,7 +140,7 @@
       return t > 30 || (k >= path.length - 1 && d < 3);
     });
     c.lock(true);
-    if (caught) { c.gold(stolen); await c.say('pika', '으악! 놔, 놔! 알았어, 돌려줄게! …빠르다, 너.', { face: 'shock' }); c.flag('pika_caught'); }
+    if (caught) { c.gold(stolen); await c.say('pika', '잠깐, 옷깃 좀 놔! 알았어, 도로 내놓으면 되잖아. …발이 왜 이리 빨라.', { face: 'shock' }); c.flag('pika_caught'); }
     else await c.say('pika', '헤헤, 여기가 우리 집이야! 들어올 테면 들어와 봐!', { face: 'smirk' });
     pk.dead = true;
     c.lock(false);
@@ -172,11 +177,11 @@
       await c.say(n, '음식 세 개. 대바자르에서 팔아. 옥수수빵이 제일 싸.', { face: 'normal' });
       return;
     }
-    await c.say(n, ST.lines({ c4: '참새들은 금화왕 궁 지붕 위를 다 꿰고 있어. 필요하면 언제든 불러.', c6: '천년제에서 여명의 빛줄기가 터졌다며? 애들이 날마다 네 흉내를 낸다니까. 「경지 돌파! 번쩍!」', c10: '요즘 봉납탑들이 조용해졌어. 애들 머리끝 색이… 조금 돌아온 것 같아.' }), { face: 'smile' });
+    await c.say(n, ST.lines({ c4: '참새들은 금화왕 궁 지붕 위를 다 꿰고 있어. 필요하면 언제든 불러.', c6: '천년제에서 여명의 빛줄기가 하늘을 갈랐다며? 요즘 골목 애들이 빗자루 들고 네 흉내를 낸다니까. 바람까지 흉내 내느라 아주 소란스러워.', c10: '요즘 봉납탑들이 조용해졌어. 애들 머리끝 색이… 조금 돌아온 것 같아.' }), { face: 'smile' });
   } });
   G.data.QUESTS.sparrow = { id: 'sparrow', name: '참새들의 저녁', who: '피카', desc: '그늘 골목 아이들에게 음식 세 개를 가져다준다. (옥수수빵 · 떡볶이 · 우동)', after: '아이들이 싸우지 않고 먹었다.' };
   ST.folk('y_alley', { name: '참새단 꼬마', folk: 'kid', x: 3, y: 5, lines: { c4: ['피카 누나는 우리 대장이야. 훔치는 건 나쁜데, 누나는 안 나빠.', '머리가 하얘지면 빛이 없는 거래. 나 아직 반은 검어!'] } });
-  ST.folk('y_alley', { name: '참새단 꼬마', folk: 'kidg', x: 5, y: 6, lines: { c4: () => '흰빛 ' + (S().gender === 'girl' ? '언니' : '오빠') + '? 진짜 하얘? 만져 봐도 돼?' } });
+  ST.folk('y_alley', { name: '참새단 꼬마', folk: 'kidg', x: 5, y: 6, lines: { c4: () => '백광 ' + (S().gender === 'girl' ? '언니' : '오빠') + '? 진짜로 은은하게 빛나네. 손끝이 따뜻해.' } });
 
   /* ───────── 야나 (오아시스) ───────── */
   ST.person('world', { id: 'yana', ...OW.pt(274, 128), dir: 'down', when: () => !f('c4_yana'), mark: () => (f('c4_pika') ? '!' : null), talk: async (c, n) => {
@@ -216,8 +221,8 @@
     if (k === 0) {
       c.route('dawn', 2); c.flag('c4_route', 'dawn');
       c.sfx('explode'); c.flash('#ffe8a8', 0.5); c.shake(4, 0.4); G.fx.shards(G.world.player.x, G.world.player.y - 10, 30, '#e8c048');
-      await c.say(n, '………', { face: 'shock' });
-      await c.say(n, '하. 하하하하! 탑 백 개 값을 바닥에! 하얀 아이야, 너 진짜 셈을 못 하는구나!', { face: 'happy' });
+      await c.say(n, '…방금, 내가 잘못 본 건가.', { face: 'shock' });
+      await c.say(n, '…허, 어이가 없어 웃음이 다 나오는군. 탑 백 개 값을 흙바닥에 내동댕이치다니. 이 셈 모를 이상주의자 같으니.', { face: 'happy' });
       await c.say(n, '…좋아. 셈 못 하는 놈한테는 이자를 못 받지. 통행 허가는 주마. 대신 다음엔 비싸게 받는다.', { face: 'smirk' });
     } else if (k === 1) {
       c.route('order', 2); c.flag('c4_route', 'order');
@@ -332,7 +337,7 @@
         if (!f('d4:intro')) {
           c.flag('d4:intro');
           await c.say('toria', '어… 저거 엄청 커다란 고양이… 맞지?', { face: 'shock' });
-          await c.say(null, '「묻겠다, 작은 흰빛. 모든 것을 비추되 스스로는 보지 못하는 것은?」', { style: 'narr' });
+          await c.say(null, '「묻겠다, 작은 백광. 모든 것을 비추되 스스로는 보지 못하는 것은?」', { style: 'narr' });
           const k = await c.choice(null, ['거울', '태양', '눈']);
           await c.say(null, k === 2 ? '「…맞다. 눈이다. 그러나 답을 맞혀도, 싸워야 한다.」' : '「틀렸다. 그러나 맞혔어도, 싸워야 했다.」', { style: 'narr' });
           if (k === 2) c.exp(30);

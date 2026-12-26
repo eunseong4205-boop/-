@@ -87,12 +87,34 @@
       const col = o.who && G.cast ? G.cast.color(typeof o.who === 'string' ? o.who : null) : null;
       d.style.setProperty('--nm', col || '');
       d.style.setProperty('--face', col ? U.shade(col, 0.35) : '');
-      const fc = $('dlg-cv'), fbox = $('dlg-face');
+      const fc = $('dlg-cv'), fbox = $('dlg-face'), badge = $('dlg-rel-badge');
+      if (fc && (fc.width !== 256 || fc.height !== 256)) { fc.width = 256; fc.height = 256; }
       if ((o.who || o.ent) && G.portraits) G.portraits.draw(fc, o.who || o.ent, o.face || 'normal');
+      let relInfo = null;
+      if (o.who && typeof o.who === 'string' && G.relReact && typeof G.relReact.badgeInfo === 'function') {
+        try { relInfo = G.relReact.badgeInfo(S(), o.who); } catch (_) { relInfo = null; }
+      }
+      if (badge) {
+        const bTxt = relInfo ? (relInfo.text || relInfo.label || '') : '';
+        if (relInfo && bTxt) {
+          badge.hidden = false;
+          badge.textContent = (relInfo.icon ? relInfo.icon + ' ' : '') + bTxt;
+          badge.style.setProperty('--rb', relInfo.color || relInfo.col || col || '#f0cc6e');
+        } else {
+          badge.hidden = true;
+          badge.textContent = '';
+        }
+      }
       if (fbox) {
         const wk = typeof o.who === 'string' ? o.who : (o.name || '');
         const sameWho = UI._lastWho === wk; UI._lastWho = wk;
         fbox.className = 'dlg-talking';
+        if (relInfo && relInfo.tier >= 3) {
+          fbox.classList.add('tier-halo');
+          fbox.style.setProperty('--halo', relInfo.color || relInfo.col || col || '#f0cc6e');
+        } else {
+          fbox.style.removeProperty('--halo');
+        }
         void fbox.offsetWidth;
         const fa = o.face || 'normal';
         const react = (fa === 'shock' || fa === 'angry' || fa === 'cry') ? 'dlg-shiver' : (fa === 'happy' || fa === 'smile') ? 'dlg-nod' : (!sameWho ? 'dlg-pop' : '');
@@ -264,6 +286,22 @@
     M.viewKey = key; M.resetScroll = false; M.selAt = null;
     const s = S();
     M.foot.innerHTML = (M.o.foot ? M.o.foot() : '') + '<span class="gold">◎ ' + U.fmtInt(s.gold) + '</span>';
+    if (G.game && G.game.scene === 'play' && s && (s.map || (G.world && G.world.map))) {
+      const qs = document.createElement('button');
+      qs.type = 'button';
+      qs.className = 'm-qsave';
+      qs.textContent = '[저장 F5]';
+      qs.title = '대화·이벤트 중에도 현재 상태를 즉시 저장합니다';
+      qs.addEventListener('click', (e) => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        const ok = G.st && typeof G.st.saveNow === 'function'
+          ? G.st.saveNow(s, 'auto', { label: '빠른 저장 완료', reason: 'quick' })
+          : (G.st && G.st.save && G.st.save(s, true, 'auto', { label: '빠른 저장 완료', reason: 'quick' }));
+        if (ok) { toast('빠른 저장 완료 (F5)', 'good', 'quicksave'); sfx('save'); if (M.tab === 'opt') refresh(); }
+        else { toast('저장하지 못했다', 'bad', 'quicksave'); sfx('buzz'); }
+      });
+      M.foot.appendChild(qs);
+    }
     const navs = navList();
     M.sel = U.clamp(M.sel, 0, Math.max(0, navs.length - 1));
     hlNav(M.ptr); M.ptr = false;
@@ -296,6 +334,14 @@
     const grid = cur && cur.closest('[data-cols]');
     const cols = grid ? +grid.dataset.cols : 0;
     const nv = I.nav4();
+    // 서재 리더: ←/→ 키로 즉시 쪽 넘김
+    if (M.sub && M.sub.read && (nv === 'left' || nv === 'right')) {
+      const pg = M.sub.page || 0;
+      const total = M.sub.totalPages || 99;
+      if (nv === 'left' && pg > 0) { M.sub.page = pg - 1; sfx('page'); refresh(); return; }
+      if (nv === 'right' && pg < total - 1) { M.sub.page = pg + 1; sfx('page'); refresh(); return; }
+      return;
+    }
     const tabs = M.o.tabs || [];
     const tabStep = (d) => { if (tabs.length < 2) return; const i = tabs.findIndex((x) => x.id === M.tab); setTab(tabs[(i + d + tabs.length) % tabs.length].id); };
     if (nv === 'up') { M.sel = Math.max(0, M.sel - (cols || 1)); hlNav(); sfx('move'); }
@@ -657,6 +703,7 @@
               s.askUse[k] = Math.max(s.askUse[k] || 0, need);
               sfx('levelup');
               toast(A.name + ' ★' + (rk + 1) + ' 달성!', 'gold');
+              if (G.st && G.st.save && (!s.settings || s.settings.autosave !== false)) G.st.save(s, true, 'auto', { silent: true, reason: 'skill' });
               refresh();
             },
           }));
@@ -692,40 +739,87 @@
   }
   let treeSel = null;
   function tabTree(body) {
-    const s = S(), D = G.data, P = G.prog;
+    const s = S(), D = G.data, P = G.prog, EX = G.skillTreeEx;
     const trees = D.TREES, sty = STYLE[styleOf(s)];
     if (!treeSel || !trees.includes(treeSel)) treeSel = sty.tree;
-    sec(body, '재능 나무 — 한 칸에 2~5점');
-    note(body, markup('위 줄부터 차례로 연다. 줄마다 [y]요구 위계[/]가 있다. [p]택1[/] 표시가 붙은 칸들은 그중 하나만 고를 수 있다(갈림길). 망각의 차로 다시 고를 수 있다.'));
-    // 갈래 탭
+    sec(body, '재능 나무 — ' + trees.length + '갈래 · 한 칸에 2~5점');
+    note(body, markup('위 줄부터 차례로 연다. 줄마다 [y]요구 위계[/]가 있다. [p]택1 ◆[/] 분기는 하나만 선택 가능하다. 각 갈래에 3 / 5 / 7노드를 투자하면 숙련 보너스가 개방된다.'));
+    // 상단 빌드 아키타입 카드
+    if (EX && typeof EX.archetypeOf === 'function') {
+      const arch = EX.archetypeOf(s);
+      const ac = document.createElement('div'); ac.className = 'arch-card';
+      ac.innerHTML = '<div class="arch-main"><small>현재 빌드 칭호</small><b style="color:' + esc(arch.col || '#f0cc6e') + '">' + esc(arch.title) + '</b><span>' + esc(arch.sub || '') + '</span></div>'
+        + '<span class="chip">총 ' + Object.keys(s.skills || {}).length + ' / ' + D.SKILLS.length + ' 습득</span>';
+      body.appendChild(ac);
+    }
+    // 8갈래 탭 (4×2)
     const tabs = document.createElement('div'); tabs.className = 'ttabs';
     for (const tr of trees) {
       const list = D.SKILLS.filter((x) => x.tree === tr), have = list.filter((x) => s.skills[x.id]).length, can = list.some((x) => !P.skillBlock(s, x));
       const b = document.createElement('button'); b.className = 'nav ttab' + (tr === treeSel ? ' on' : '') + (can ? ' can' : '');
-      b.innerHTML = '<b>' + tr + '</b><small>' + have + ' / ' + list.length + (can ? ' ●' : '') + '</small>' + (tr === sty.tree ? '<i class="tag">추천</i>' : '');
+      b.innerHTML = '<b>' + esc(tr) + '</b><small>' + have + ' / ' + list.length + (can ? ' ●' : '') + '</small>' + (tr === sty.tree ? '<i class="tag">추천</i>' : '');
       b.addEventListener('click', () => { treeSel = tr; sfx('page'); refresh(); });
       tabs.appendChild(b);
     }
     body.appendChild(tabs);
+    // 선택 갈래 숙련 마일스톤 바 (3/5/7) + 갈래별 재설정 버튼
     const cols = D.SKILLS.filter((x) => x.tree === treeSel);
+    if (EX && typeof EX.masteryOf === 'function') {
+      const ms = EX.masteryOf(s, treeSel);
+      const mb = document.createElement('div'); mb.className = 'mastery-bar';
+      const mh = document.createElement('div'); mh.className = 'mastery-head';
+      mh.innerHTML = '<b>' + esc(treeSel) + ' 숙련 — ' + ms.count + ' / ' + ms.total + '노드 (단계 ' + ms.tier + '/3)</b>';
+      const freeLeft = s.respecFree == null ? 1 : s.respecFree;
+      const rBtn = document.createElement('button');
+      rBtn.className = 'btn nav';
+      rBtn.textContent = freeLeft > 0 ? '갈래 재설정 (무료)' : '갈래 재설정 (◎ ' + U.fmtInt(EX.RESPEC_COST || 1200) + ')';
+      rBtn.disabled = ms.count === 0;
+      rBtn.addEventListener('click', () => {
+        const res = EX.respecTree(s, treeSel);
+        if (!res.ok) { toast(res.reason || '재설정할 수 없다', 'bad'); sfx('buzz'); return; }
+        sfx('warp');
+        toast(treeSel + ' 갈래 재설정 — 성장 점수 ' + res.refundedPts + '점 환급' + (res.free ? ' (무료 사용)' : ' (◎ ' + U.fmtInt(res.cost) + ')'), 'gold');
+        refresh();
+      });
+      mh.appendChild(rBtn);
+      mb.appendChild(mh);
+      const pips = document.createElement('div'); pips.className = 'mastery-pips';
+      for (const ml of ms.milestones) {
+        const pEl = document.createElement('div');
+        pEl.className = 'mpip' + (ml.active ? ' on' : '');
+        pEl.innerHTML = '<b>' + (ml.active ? '✓ ' : '') + ml.req + '노드</b><span>' + esc(ml.label) + '</span>';
+        pips.appendChild(pEl);
+      }
+      mb.appendChild(pips);
+      body.appendChild(mb);
+    }
     const ROWLV = [0, 1, 6, 12, 18, 26, 36, 44];
+    const rowsWrap = document.createElement('div'); rowsWrap.className = 'tree-rows';
+    body.appendChild(rowsWrap);
     for (let r = 1; r <= 7; r++) {
       const list = cols.filter((x) => x.row === r); if (!list.length) continue;
       const lvOk = s.lv >= ROWLV[r];
       const wrap = document.createElement('div'); wrap.className = 'trow' + (lvOk ? '' : ' locked');
       wrap.innerHTML = '<div class="trh"><b>' + r + '줄</b><small>' + (lvOk ? 'Lv ' + ROWLV[r] : '🔒Lv' + ROWLV[r]) + '</small></div>';
       const opts = document.createElement('div'); opts.className = 'topts';
-      const gates = {};
-      for (const sk of list) if (sk.gate) (gates[sk.gate] = gates[sk.gate] || []).push(sk);
+      let lastGate = null;
       for (const sk of list) {
+        if (sk.gate && lastGate === sk.gate) {
+          const orEl = document.createElement('span'); orEl.className = 'or-badge';
+          orEl.innerHTML = '<i>OR</i>';
+          opts.appendChild(orEl);
+        }
+        lastGate = sk.gate || null;
         const block = P.skillBlock(s, sk), have = !!s.skills[sk.id], can = !block;
         const shut = block && block.startsWith('갈림길');
         const b = document.createElement('button');
         b.className = 'skill2 nav g' + sk.grade + (have ? ' have' : can ? ' can' : shut ? ' shut' : ' lock');
+        const tags = (EX && typeof EX.tagsOf === 'function') ? EX.tagsOf(sk) : [];
+        const tagHtml = tags.length ? '<div class="sk-tags">' + tags.map((tg) => '<i class="sk-tag">' + esc(tg) + '</i>').join('') + '</div>' : '';
         const chip = have ? '<i class="st ok">✓ 배움</i>' : can ? '<i class="st go">배우기 · ' + sk.cost + '점</i>' : shut ? '<i class="st no">✕ 다른 쪽을 골랐다</i>' : '<i class="st lk">🔒 ' + esc(block.replace('필요: ', '')) + '</i>';
-        b.innerHTML = '<div class="sk-h"><b>' + esc(sk.name) + '</b>' + (sk.gate ? '<i class="gate">택1</i>' : '') + '</div><span>' + esc(sk.desc) + '</span>' + chip;
+        b.innerHTML = '<div class="sk-h"><b>' + esc(sk.name) + '</b>' + (sk.gate ? '<i class="gate">택1</i>' : '') + '</div><span>' + esc(sk.desc) + '</span>' + tagHtml + chip;
         b.addEventListener('click', () => {
-          const blk = P.skillBlock(s, sk);   // 누르는 순간 다시 확인 (빠르게 두 번 눌러 갈림길 둘을 다 배우지 않게)
+          const blk = P.skillBlock(s, sk);
           if (s.skills[sk.id]) return;
           if (blk) { toast(blk, 'bad'); sfx('buzz'); return; }
           s.pts -= sk.cost; s.skills[sk.id] = true; sfx('skill'); toast('재능: ' + sk.name + ' (' + P.gradeOf(sk).name + ')', 'gold');
@@ -733,26 +827,276 @@
           if (sk.id === 'bw_quiver') { s.ammo.arrowsMax += 30; }
           if (sk.act && G.stance) G.stance.learn(s, sk.act);
           if (sk.onLearn) sk.onLearn(s);
+          if (G.st && G.st.save && (!s.settings || s.settings.autosave !== false)) G.st.save(s, true, 'auto', { silent: true, reason: 'skill' });
           refresh();
         });
         opts.appendChild(b);
       }
       wrap.appendChild(opts);
-      body.appendChild(wrap);
+      rowsWrap.appendChild(wrap);
     }
   }
+  let questFilter = 'all';
+  const QUEST_FILTERS = [['all', '전체'], ['main', '메인'], ['sub', '서브'], ['branch', '분기'], ['done', '완료']];
   function tabQuest(body) {
-    const s = S(), Q = G.data.QUESTS || {};
-    sec(body, '지금 할 일');
-    const goal = G.story && G.story.goalText ? G.story.goalText() : '';
-    note(body, goal ? markup(goal) : '마음 가는 대로.');
-    const on = Object.keys(s.quests).filter((k) => s.quests[k].st === 'on' && Q[k]);
-    const done = Object.keys(s.quests).filter((k) => s.quests[k].st === 'done' && Q[k]);
-    sec(body, '받은 부탁 ' + on.length);
-    if (!on.length) note(body, '머리 위에 [y]![/] 가 뜬 사람이 부탁을 한다.');
-    for (const k of on) body.appendChild(row({ name: Q[k].name, desc: (Q[k].who ? Q[k].who + ' — ' : '') + (typeof Q[k].desc === 'function' ? Q[k].desc(s) : Q[k].desc) }));
-    sec(body, '끝낸 부탁 ' + done.length);
-    for (const k of done) body.appendChild(row({ name: '[s]' + Q[k].name + '[/]', desc: Q[k].after || '', dim: true }));
+    const s = S(), Q = G.data.QUESTS || {}, ST = G.story, BQ = G.branchQuests;
+    if (!QUEST_FILTERS.some((x) => x[0] === questFilter)) questFilter = 'all';
+
+    const curTracked = (ST && typeof ST.trackedQuest === 'function')
+      ? (ST.trackedQuest(s) || { cat: 'main', id: 'main' })
+      : (s.bqPin ? { cat: 'branch', id: s.bqPin } : { cat: 'main', id: 'main' });
+
+    const setTrack = (ref, label) => {
+      if (ST && typeof ST.setTrackedQuest === 'function') {
+        ST.setTrackedQuest(s, ref);
+      } else {
+        s.trackedQuest = ref || { cat: 'main', id: 'main' };
+        s.bqPin = ref && ref.cat === 'branch' ? ref.id : null;
+        if (G.hud && typeof G.hud.syncDomQuest === 'function') G.hud.syncDomQuest(s);
+      }
+      sfx('select');
+      toast('HUD 추적: ' + label, 'gold');
+      refresh();
+    };
+
+    const mkTrackBtn = (active, onClick) => {
+      const btn = document.createElement('button');
+      btn.className = 'btn nav' + (active ? ' pri' : '');
+      btn.textContent = active ? '★ HUD 추적 중' : 'HUD 고정 추적';
+      btn.addEventListener('click', onClick);
+      return btn;
+    };
+
+    const mkEmpty = (msg) => {
+      const d = document.createElement('div');
+      d.className = 'q-empty';
+      d.innerHTML = markup(msg);
+      return d;
+    };
+
+    // 시작 전(avail) 분기 의뢰는 절대 노출하지 않는다
+    let startedBq = [];
+    if (BQ && typeof BQ.listStarted === 'function') {
+      try { startedBq = (BQ.listStarted(s) || []).filter((q) => q && (q.status === 'on' || q.status === 'done')); } catch (_) { startedBq = []; }
+    } else if (BQ && typeof BQ.listForUi === 'function') {
+      try { startedBq = (BQ.listForUi(s, { startedOnly: true }) || []).filter((q) => q && (q.status === 'on' || q.status === 'done')); } catch (_) { startedBq = []; }
+    }
+    const bqAllIds = new Set();
+    if (BQ && Array.isArray(BQ.ALL_QUESTS)) BQ.ALL_QUESTS.forEach((q) => q && q.id && bqAllIds.add(q.id));
+    if (BQ && Array.isArray(BQ.QUESTS)) BQ.QUESTS.forEach((q) => q && q.id && bqAllIds.add(q.id));
+    startedBq.forEach((q) => q && q.id && bqAllIds.add(q.id));
+
+    const branchOn = startedBq.filter((q) => (q.status || q.state) === 'on');
+    const branchDone = startedBq.filter((q) => (q.status || q.state) === 'done');
+    const subOn = Object.keys(s.quests || {}).filter((k) => s.quests[k] && s.quests[k].st === 'on' && Q[k] && !bqAllIds.has(k));
+    const subDone = Object.keys(s.quests || {}).filter((k) => s.quests[k] && s.quests[k].st === 'done' && Q[k] && !bqAllIds.has(k));
+
+    const counts = {
+      all: 1 + subOn.length + branchOn.length + subDone.length + branchDone.length,
+      main: 1,
+      sub: subOn.length,
+      branch: branchOn.length,
+      done: subDone.length + branchDone.length,
+    };
+
+    const fbar = document.createElement('div'); fbar.className = 'filter-chips';
+    for (const [fid, fname] of QUEST_FILTERS) {
+      const fb = document.createElement('button');
+      fb.className = 'chip nav' + (questFilter === fid ? ' on' : '');
+      fb.textContent = fid === 'main' ? fname : (fname + ' ' + counts[fid]);
+      fb.addEventListener('click', () => { questFilter = fid; sfx('page'); refresh(); });
+      fbar.appendChild(fb);
+    }
+    body.appendChild(fbar);
+
+    const renderImpacts = (imp) => {
+      if (!imp || typeof imp !== 'object') return null;
+      const defs = [
+        ['world', '세계 변화', 'world'],
+        ['dialogue', '대사 변화', 'dialogue'],
+        ['combat', '전투 · 보상', 'combat'],
+        ['reward', '보상', 'reward'],
+        ['ending', '엔딩 영향', 'ending'],
+      ];
+      const rows = defs.filter(([k]) => imp[k]);
+      if (!rows.length) return null;
+      const box = document.createElement('div'); box.className = 'bq-impacts';
+      for (const [k, label, cls] of rows) {
+        const item = document.createElement('div'); item.className = 'bq-imp-item ' + cls;
+        item.innerHTML = '<span>' + esc(label) + '</span><p>' + markup(String(imp[k])) + '</p>';
+        box.appendChild(item);
+      }
+      return box;
+    };
+
+    // ── 메인 목표 ──
+    if (questFilter === 'all' || questFilter === 'main') {
+      sec(body, '메인 여정');
+      const goal = ST && typeof ST.goalText === 'function' ? ST.goalText() : '';
+      const ch = s.chapter || 1;
+      const isMainTracked = curTracked.cat === 'main';
+      const card = document.createElement('div'); card.className = 'bq-card q-main-card';
+      const head = document.createElement('div'); head.className = 'bq-head';
+      head.innerHTML = '<span class="q-cat-badge main">메인</span><b>제 ' + esc(String(ch)) + '장 현재 목표</b>';
+      card.appendChild(head);
+      const p = document.createElement('p'); p.className = 'bq-desc';
+      p.innerHTML = goal ? markup(goal) : '마음 가는 대로 대륙을 거닐어 보세요.';
+      card.appendChild(p);
+      const foot = document.createElement('div'); foot.className = 'bq-foot';
+      foot.appendChild(mkTrackBtn(isMainTracked, () => setTrack({ cat: 'main', id: 'main' }, '[메인] 현재 목표')));
+      card.appendChild(foot);
+      body.appendChild(card);
+    }
+
+    // ── 서브 퀘스트 (수주 중인 항목만) ──
+    if (questFilter === 'all' || questFilter === 'sub') {
+      if (subOn.length || questFilter === 'sub') {
+        sec(body, '서브 의뢰 ' + subOn.length);
+        if (!subOn.length) {
+          body.appendChild(mkEmpty('아직 진행 중인 서브 의뢰가 없습니다. 마을에서 도움을 구하는 사람을 만나 보세요.'));
+        } else {
+          for (const k of subOn) {
+            const q = Q[k];
+            const isTracked = curTracked.cat === 'sub' && curTracked.id === k;
+            const descTxt = typeof q.desc === 'function' ? q.desc(s) : (q.desc || '');
+            const card = document.createElement('div'); card.className = 'bq-card q-sub-card';
+            const head = document.createElement('div'); head.className = 'bq-head';
+            head.innerHTML = '<span class="q-cat-badge sub">서브</span><b>' + esc(q.name || k) + '</b>'
+              + (q.who ? '<span class="bq-reg">' + esc(q.who) + '</span>' : '');
+            card.appendChild(head);
+            if (descTxt) {
+              const p = document.createElement('p'); p.className = 'bq-desc'; p.innerHTML = markup(String(descTxt));
+              card.appendChild(p);
+            }
+            const foot = document.createElement('div'); foot.className = 'bq-foot';
+            foot.appendChild(mkTrackBtn(isTracked, () => setTrack({ cat: 'sub', id: k }, '[서브] ' + (q.name || k))));
+            card.appendChild(foot);
+            body.appendChild(card);
+          }
+        }
+      }
+    }
+
+    // ── 분기 의뢰 (진행 중인 항목만, avail 0건) ──
+    if (questFilter === 'all' || questFilter === 'branch') {
+      sec(body, '분기 의뢰 ' + branchOn.length);
+      if (!branchOn.length) {
+        body.appendChild(mkEmpty('아직 마주한 분기 의뢰가 없습니다. 대륙 곳곳의 사건과 단서를 살피다 보면 새로운 갈림길이 열립니다.'));
+      } else {
+        for (const bq of branchOn) {
+          const title = bq.title || bq.name || bq.id;
+          const isTracked = (curTracked.cat === 'branch' && curTracked.id === bq.id) || (curTracked.cat !== 'main' && curTracked.cat !== 'sub' && !!bq.pinned);
+          const card = document.createElement('div'); card.className = 'bq-card q-branch-card';
+          const head = document.createElement('div'); head.className = 'bq-head';
+          head.innerHTML = '<span class="q-cat-badge branch">분기</span><b>' + esc(title) + '</b>'
+            + (bq.region ? '<span class="bq-reg">' + esc(bq.region) + '</span>' : '')
+            + (bq.branchLabel ? '<span class="bq-out">' + esc(bq.branchLabel) + '</span>' : '');
+          card.appendChild(head);
+
+          const sumTxt = bq.summary || bq.stepText || bq.desc || '';
+          if (sumTxt) {
+            const p = document.createElement('p'); p.className = 'bq-desc'; p.innerHTML = markup(String(sumTxt));
+            card.appendChild(p);
+          }
+
+          if (Array.isArray(bq.clues) && bq.clues.length) {
+            const clLbl = document.createElement('div'); clLbl.className = 'bq-sub-ttl'; clLbl.textContent = '단서 기록';
+            card.appendChild(clLbl);
+            const ul = document.createElement('ul'); ul.className = 'bq-clues';
+            for (const cl of bq.clues) {
+              const li = document.createElement('li');
+              const txt = typeof cl === 'string' ? cl : (cl.text || cl.label || '');
+              const found = typeof cl === 'object' ? !!cl.found : true;
+              if (found) li.className = 'found';
+              li.textContent = (found ? '◆ ' : '○ ') + txt;
+              ul.appendChild(li);
+            }
+            card.appendChild(ul);
+          }
+
+          if (Array.isArray(bq.decisionNodes) && bq.decisionNodes.length) {
+            const decLbl = document.createElement('div'); decLbl.className = 'bq-sub-ttl'; decLbl.textContent = '갈림길 · 선택';
+            card.appendChild(decLbl);
+            const dWrap = document.createElement('div'); dWrap.className = 'bq-dec-list';
+            for (const dn of bq.decisionNodes) {
+              const dc = document.createElement('div'); dc.className = 'bq-decision';
+              const dh = document.createElement('div'); dh.className = 'bq-dec-head';
+              dh.innerHTML = '<b>' + esc(dn.title || '') + '</b>'
+                + (dn.condition ? '<span class="bq-dec-cond">' + esc(dn.condition) + '</span>' : '');
+              dc.appendChild(dh);
+              if (Array.isArray(dn.options) && dn.options.length) {
+                const opts = document.createElement('div'); opts.className = 'bq-dec-opts';
+                for (const opt of dn.options) {
+                  const oi = document.createElement('div'); oi.className = 'bq-dec-opt';
+                  oi.innerHTML = '<strong>' + esc(opt.label || '') + '</strong>'
+                    + (opt.consequence ? '<span>' + markup(String(opt.consequence)) + '</span>' : '');
+                  opts.appendChild(oi);
+                }
+                dc.appendChild(opts);
+              }
+              dWrap.appendChild(dc);
+            }
+            card.appendChild(dWrap);
+          }
+
+          const impEl = renderImpacts(bq.impacts);
+          if (impEl) {
+            const impLbl = document.createElement('div'); impLbl.className = 'bq-sub-ttl'; impLbl.textContent = '예상 파급';
+            card.appendChild(impLbl);
+            card.appendChild(impEl);
+          }
+
+          const foot = document.createElement('div'); foot.className = 'bq-foot';
+          foot.appendChild(mkTrackBtn(isTracked, () => setTrack({ cat: 'branch', id: bq.id }, '[분기] ' + title)));
+          card.appendChild(foot);
+          body.appendChild(card);
+        }
+      }
+    }
+
+    // ── 완료한 의뢰 (분기 + 서브) ──
+    if (questFilter === 'all' || questFilter === 'done') {
+      const doneTot = branchDone.length + subDone.length;
+      if (doneTot || questFilter === 'done') {
+        sec(body, '완료한 의뢰 ' + doneTot);
+        if (!doneTot) {
+          body.appendChild(mkEmpty('아직 매듭지은 의뢰가 없습니다.'));
+        } else {
+          for (const bq of branchDone) {
+            const card = document.createElement('div'); card.className = 'bq-card q-done-card';
+            const head = document.createElement('div'); head.className = 'bq-head';
+            head.innerHTML = '<span class="q-cat-badge done">완료</span>'
+              + '<span class="q-cat-badge branch">분기</span>'
+              + '<b>' + esc(bq.title || bq.name || bq.id) + '</b>'
+              + (bq.branchLabel || bq.outcome ? '<span class="bq-out">' + esc(bq.branchLabel || bq.outcome) + '</span>' : '');
+            card.appendChild(head);
+            const outTxt = bq.outcomeText || bq.summary || bq.desc || '';
+            if (outTxt) {
+              const p = document.createElement('p'); p.className = 'bq-desc'; p.innerHTML = markup(String(outTxt));
+              card.appendChild(p);
+            }
+            const impEl = renderImpacts(bq.impacts);
+            if (impEl) card.appendChild(impEl);
+            body.appendChild(card);
+          }
+          for (const k of subDone) {
+            const q = Q[k];
+            const card = document.createElement('div'); card.className = 'bq-card q-done-card';
+            const head = document.createElement('div'); head.className = 'bq-head';
+            head.innerHTML = '<span class="q-cat-badge done">완료</span>'
+              + '<span class="q-cat-badge sub">서브</span>'
+              + '<b>' + esc(q.name || k) + '</b>'
+              + (q.who ? '<span class="bq-reg">' + esc(q.who) + '</span>' : '');
+            card.appendChild(head);
+            if (q.after) {
+              const p = document.createElement('p'); p.className = 'bq-desc'; p.innerHTML = markup(String(q.after));
+              card.appendChild(p);
+            }
+            body.appendChild(card);
+          }
+        }
+      }
+    }
   }
   /* ───────── 수첩: 일지 · 사람 · 서재 · 발견 · 진실 (+ 책 읽기) ───────── */
   let bookSub = 'log';
@@ -787,21 +1131,72 @@
     if (!met.length) note(body, '아직 이야기를 나눈 사람이 없다.');
     for (const c of met) { const bv = s.bond[c.id] || 0; const boon = G.story && G.story.bondDesc ? G.story.bondDesc(c.id, bv) : ''; body.appendChild(row({ name: c.name, desc: (c.note ? c.note(s) : c.desc) + (boon ? '\n' + boon : ''), v: bv ? '♥'.repeat(Math.min(5, bv)) + (bv > 5 ? '+' : '') : '' })); }
   }
+  let libCat = 'all', libUnreadOnly = false;
   function bookLib(body, s) {
     const L = G.data.LIBRARY || {}, B = G.data.BOOKS || {};
     const [got, all] = G.lib ? G.lib.count(s) : [0, 0];
     const head = document.createElement('div'); head.className = 'card libhead';
     head.innerHTML = '<b>서재</b><span>' + got + ' / ' + all + '권</span><small>블루 대도서관의 서가 · 마을 집 책장 · 들판에서 찾은 글이 여기 꽂힌다. 처음 들어선 땅의 길잡이 글도.</small>';
     body.appendChild(head);
-    for (const [cat, cname] of (G.lib ? G.lib.CATS : [])) {
-      const list = Object.values(L).filter((e) => e.cat === cat);
-      const have = list.filter((e) => s.lib && s.lib[e.id]);
-      sec(body, cname + ' ' + have.length + ' / ' + list.length);
-      if (!have.length) { note(body, markup('[s]아직 한 권도 없다.[/]')); continue; }
-      for (const e of have) body.appendChild(row({ name: (s.libNew && s.libNew[e.id] ? '[y]● [/]' : '') + e.title, desc: e.by || '', v: e.pages.length + '쪽', onClick: () => openRead(e.id) }));
+    // 학자의 통찰 진행 바 (G.codexExtra.masteryInfo)
+    if (G.codexExtra && typeof G.codexExtra.masteryInfo === 'function') {
+      try {
+        const mi = G.codexExtra.masteryInfo(s);
+        if (mi) {
+          const cb = document.createElement('div'); cb.className = 'codex-bar';
+          const curCnt = mi.readCount != null ? mi.readCount : (mi.count != null ? mi.count : got);
+          const nextReq = mi.nextAt || mi.next || mi.totalCount || mi.max || 90;
+          const mTitle = mi.title || mi.label || '';
+          const pct = Math.min(100, Math.round((curCnt / Math.max(1, nextReq)) * 100));
+          cb.innerHTML = '<div class="codex-bar-h"><b>✦ 학자의 통찰 — 단계 ' + (mi.tier || 0) + (mTitle ? ' · ' + esc(mTitle) : '') + '</b><span>' + curCnt + ' / ' + nextReq + '권</span></div>'
+            + '<div class="bar"><i style="width:' + pct + '%;background:linear-gradient(90deg,#c8a040,#ffe896)"></i></div>'
+            + (mi.bonusDesc || mi.desc ? '<div class="note" style="margin-top:5px;font-size:11.5px">' + esc(mi.bonusDesc || mi.desc) + '</div>' : '');
+          body.appendChild(cb);
+        }
+      } catch (_) { /* 무시 */ }
     }
-    const books = Object.keys(s.books || {}).filter((k) => B[k]);
-    if (books.length) { sec(body, '찾은 기록 ' + books.length); for (const k of books) body.appendChild(row({ name: B[k].name, desc: B[k].short || '', v: B[k].pages.length + '쪽', onClick: () => openRead('B:' + k) })); }
+    // 8대 카테고리 필터 칩 + 안 읽음 필터
+    const cats = (G.lib && Array.isArray(G.lib.CATS)) ? G.lib.CATS : [];
+    const fbar = document.createElement('div'); fbar.className = 'filter-chips';
+    const mkChip = (label, active, fn) => {
+      const b = document.createElement('button'); b.className = 'chip nav' + (active ? ' on' : '');
+      b.textContent = label;
+      b.addEventListener('click', () => { fn(); sfx('page'); refresh(); });
+      fbar.appendChild(b);
+    };
+    mkChip('전체', libCat === 'all', () => { libCat = 'all'; });
+    for (const [cid, cname] of cats) mkChip(cname, libCat === cid, () => { libCat = cid; });
+    mkChip('안 읽음', libUnreadOnly, () => { libUnreadOnly = !libUnreadOnly; });
+    body.appendChild(fbar);
+
+    for (const [cat, cname] of cats) {
+      if (libCat !== 'all' && libCat !== cat) continue;
+      const list = Object.values(L).filter((e) => e.cat === cat);
+      let have = list.filter((e) => s.lib && s.lib[e.id]);
+      if (libUnreadOnly) have = have.filter((e) => s.libNew && s.libNew[e.id]);
+      sec(body, cname + ' ' + have.length + ' / ' + list.length);
+      if (!have.length) { note(body, markup(libUnreadOnly ? '[s]안 읽은 글이 없다.[/]' : '[s]아직 한 권도 없다.[/]')); continue; }
+      for (const e of have) {
+        const meta = (G.codexExtra && typeof G.codexExtra.metaOf === 'function')
+          ? (() => { try { return G.codexExtra.metaOf(e.id) || G.codexExtra.metaOf(e); } catch (_) { return null; } })()
+          : null;
+        const rEl = row({ name: (s.libNew && s.libNew[e.id] ? '[y]● [/]' : '') + e.title, desc: e.by || '', v: e.pages.length + '쪽', onClick: () => openRead(e.id) });
+        const peopleList = meta ? (Array.isArray(meta.people) ? meta.people : (Array.isArray(meta.chars) ? meta.chars : (meta.who ? [meta.who] : []))) : [];
+        const tagList = meta && Array.isArray(meta.tags) ? meta.tags : [];
+        if (meta && (meta.genre || peopleList.length || tagList.length)) {
+          const tags = document.createElement('div'); tags.className = 'codex-tags';
+          if (meta.genre) tags.innerHTML += '<i class="codex-tag">' + esc(meta.genre) + '</i>';
+          for (const w of peopleList.slice(0, 3)) tags.innerHTML += '<i class="codex-tag">' + esc(w) + '</i>';
+          for (const tg of tagList.slice(0, 2)) tags.innerHTML += '<i class="codex-tag">#' + esc(String(tg).replace(/^#/, '')) + '</i>';
+          const nm = rEl.querySelector('.nm'); if (nm) nm.appendChild(tags);
+        }
+        body.appendChild(rEl);
+      }
+    }
+    if (libCat === 'all' && !libUnreadOnly) {
+      const books = Object.keys(s.books || {}).filter((k) => B[k]);
+      if (books.length) { sec(body, '찾은 기록 ' + books.length); for (const k of books) body.appendChild(row({ name: B[k].name, desc: B[k].short || '', v: B[k].pages.length + '쪽', onClick: () => openRead('B:' + k) })); }
+    }
   }
   function bookDisc(body, s) {
     if (!G.explore) { note(body, '아직 찾은 곳이 없다.'); return; }
@@ -849,7 +1244,7 @@
     else if (id.startsWith('T:')) { const t = (G.data.TRUTHS || {})[id.slice(2)]; if (t) { title = t.name; by = '진실의 조각'; pages = t.long || [t.text]; } }
     else { const e = (G.data.LIBRARY || {})[id]; if (e) { title = e.title; by = e.by; pages = e.pages; if (G.lib) G.lib.seen(s, id); } }
     if (!pages.length) { M.sub = null; refresh(); return; }
-    const pg = U.clamp(M.sub.page || 0, 0, pages.length - 1); M.sub.page = pg;
+    const pg = U.clamp(M.sub.page || 0, 0, pages.length - 1); M.sub.page = pg; M.sub.totalPages = pages.length;
     const card = document.createElement('div'); card.className = 'card reader';
     card.innerHTML = '<h4>『' + esc(title) + '』</h4>' + (by ? '<small class="by">' + esc(by) + '</small>' : '') + '<div class="page">' + markup(pages[pg]).replace(/\n/g, '<br>') + '</div><div class="pn">' + (pg + 1) + ' / ' + pages.length + '</div>';
     body.appendChild(card);
@@ -881,6 +1276,7 @@
     const ag = mkGrid(leftCol);
     ag.appendChild(row({ name: '방향키', desc: st.arrowAim ? '조준 — WASD로 걷고 방향키로 겨눈 채 공격한다 (메뉴에서는 그대로 위아래)' : '이동 — WASD와 같이 걷는다. 겨누기는 마우스 · 오른쪽 스틱 · 자동 조준', v: st.arrowAim ? '조준' : '이동', onClick: () => { st.arrowAim = !st.arrowAim; sfx('select'); refresh(); } }));
     ag.appendChild(row({ name: '마우스 조준', desc: '마우스를 움직이면 그쪽을 겨눈다 · 왼쪽 단추 = 공격 · 오른쪽 = 스킬 · 바퀴 = 무기 바꾸기', v: st.mouseAim === false ? '끔' : '켬', onClick: () => { st.mouseAim = st.mouseAim === false; sfx('select'); refresh(); } }));
+    ag.appendChild(row({ name: '마우스 방향 구르기', desc: '구르기(대쉬) 시 이동 키 대신 마우스 커서 쪽으로 구른다 (터치 모드나 마우스 조준을 끄면 이동 방향)', v: st.mouseRoll === false ? '끔' : '켬', onClick: () => { st.mouseRoll = st.mouseRoll === false; sfx('select'); refresh(); } }));
     ag.appendChild(row({ name: '자동 조준', desc: '직접 겨누지 않을 때, 바라보는 쪽 가까이의 적을 알아서 겨눈다', v: st.autoAim === false ? '끔' : '켬', onClick: () => { st.autoAim = st.autoAim === false; sfx('select'); refresh(); } }));
     ag.appendChild(row({ name: '조준 표시', desc: '주인공 둘레의 꺾쇠 · 마우스 조준점 · 자동 조준이 잡은 적', v: st.aimMark === false ? '끔' : '켬', onClick: () => { st.aimMark = st.aimMark === false; sfx('select'); refresh(); } }));
 
@@ -893,19 +1289,38 @@
 
     sec(rightCol, '기록');
     const recCard = document.createElement('div'); recCard.className = 'card'; recCard.style.padding = '4px 6px'; rightCol.appendChild(recCard);
+    const saveInfo = G.st && typeof G.st.lastSaveInfo === 'function' ? G.st.lastSaveInfo() : null;
+    if (saveInfo && saveInfo.time) {
+      const dtObj = new Date(saveInfo.time);
+      const pad2 = (n) => String(n).padStart(2, '0');
+      const hhmmss = pad2(dtObj.getHours()) + ':' + pad2(dtObj.getMinutes()) + ':' + pad2(dtObj.getSeconds());
+      const slotName = saveInfo.slot === 'auto' ? '자동 저장' : ('슬롯 ' + saveInfo.slot);
+      const backendName = ({ localStorage: '로컬 저장소', indexedDB: 'IndexedDB 백업', windowName: '창 임시 백업', memory: '메모리 임시', none: '없음' })[saveInfo.backend] || saveInfo.backend || '로컬 저장소';
+      const reasonName = ({ auto: '자동', manual: '수동', quick: '빠른 저장', exit: '이탈', hide: '전환', goto: '이동', warp: '이동', timer: '주기', interval: '주기', flush: '예약', shop: '상점', forge: '강화', skill: '성장', import: '불러오기' })[saveInfo.reason] || '자동';
+      recCard.appendChild(row({
+        name: '마지막 저장: ' + hhmmss + ' (' + slotName + ')',
+        desc: (saveInfo.area ? saveInfo.area + ' · ' : '') + reasonName + ' · ' + backendName,
+        v: saveInfo.ok ? '[g]정상[/]' : '[r]실패[/]',
+      }));
+    } else {
+      recCard.appendChild(row({ name: '마지막 저장', desc: '이번 세션에서 저장한 기록이 아직 없다.', v: '[s]대기[/]' }));
+    }
     recCard.appendChild(row({
-      name: '지금 저장하기',
-      desc: '자동 저장 슬롯에 즉시 기록한다. 빛의 이정표와 침대에서 쉬어도 기록된다.',
+      name: '지금 저장하기 (언제든 가능)',
+      desc: '대화 · 이벤트 · 전투 중에도 자동 저장 슬롯에 즉시 기록한다. (단축키 F5)',
       onClick: () => {
-        if (G.script.running || G.script.busy || !G.st.save(s, false, 'auto', { label: '저장 완료' })) {
-          toast('지금은 저장할 수 없다 — 벌어지고 있는 일을 먼저 끝내자', 'bad'); return;
+        const ok = G.st && typeof G.st.saveNow === 'function'
+          ? G.st.saveNow(s, 'auto', { label: '저장 완료', reason: 'manual' })
+          : (G.st && G.st.save && G.st.save(s, true, 'auto', { label: '저장 완료', reason: 'manual' }));
+        if (!ok) {
+          toast('저장하지 못했다 — 다시 시도해 보자', 'bad'); sfx('buzz'); return;
         }
         toast('저장했다', 'good'); sfx('save'); refresh();
       },
     }));
     recCard.appendChild(row({
       name: '자동 저장',
-      desc: '문 이동 · 장면 종료 · 30초 주기 · 창 닫기/탭 전환 시 자동 저장한다.',
+      desc: '지도·문 이동 · 장면 종료 · 15초 주기(메뉴 중 20초 보조) · 상점/성장 · 창 닫기/탭 전환 시 자동 저장한다.',
       v: st.autosave === false ? '끔' : '켬',
       onClick: () => {
         st.autosave = st.autosave === false;
@@ -1064,7 +1479,9 @@
         if (owned) { toast('이미 가지고 있다', ''); return; }
         if (s.gold < price) { toast('골드가 모자란다', 'bad'); sfx('buzz'); return; }
         if (it.type === 'ammo' && !s.tools[it.ammo === 'arrows' ? 'bow' : 'bomb']) { toast(it.ammo === 'arrows' ? '활이 없다' : '폭탄 가방이 없다', 'bad'); sfx('buzz'); return; }
-        s.gold -= price; G.st.give(s, k, 1); sfx('coin'); toast(it.name + ' 샀다', 'gold'); refresh();
+        s.gold -= price; G.st.give(s, k, 1); sfx('coin'); toast(it.name + ' 샀다', 'gold');
+        if (G.st && G.st.save && (!s.settings || s.settings.autosave !== false)) G.st.save(s, true, 'auto', { silent: true, reason: 'shop' });
+        refresh();
       } }));
     }
   }
@@ -1072,7 +1489,7 @@
     const s = S(), I2 = G.data.ITEMS;
     const mats = Object.keys(s.inv).filter((k) => I2[k] && I2[k].type === 'mat' && s.inv[k] > 0);
     note(body, '재료를 판다. 대장간 강화에 쓸 것은 남겨 두자.');
-    for (const k of mats) body.appendChild(row({ icon: itemIcon(k), name: I2[k].name + ' ×' + s.inv[k], v: '◎ ' + I2[k].price, onClick: () => { if (G.st.take(s, k)) { s.gold += I2[k].price; sfx('coin'); refresh(); } } }));
+    for (const k of mats) body.appendChild(row({ icon: itemIcon(k), name: I2[k].name + ' ×' + s.inv[k], v: '◎ ' + I2[k].price, onClick: () => { if (G.st.take(s, k)) { s.gold += I2[k].price; sfx('coin'); if (G.st && G.st.save && (!s.settings || s.settings.autosave !== false)) G.st.save(s, true, 'auto', { silent: true, reason: 'shop' }); refresh(); } } }));
   }
   function forgeTab(body) {
     const s = S(), D = G.data, I2 = D.ITEMS;
@@ -1089,6 +1506,7 @@
       if (s.gold < costGold) { toast('골드가 모자란다', 'bad'); sfx('buzz'); return; }
       s.gold -= costGold; for (const [m, n] of Object.entries(F.mats)) G.st.take(s, m, n);
       G.st.take(s, sw); G.st.give(s, F.to); s.equip.sword = F.to;
+      if (G.st && G.st.save && (!s.settings || s.settings.autosave !== false)) G.st.save(s, true, 'auto', { silent: true, reason: 'forge' });
       closeModal();
       G.script.run(async (c) => { c.sfx('rumble'); await c.wait(0.6); c.sfx('clank'); c.flash('#fff', 0.3); await c.wait(0.3); await c.getItem(F.to, 1, { quiet: false }).catch(() => {}); });
     } }));
@@ -1200,18 +1618,18 @@
     }
   }
   function openSlotsModal() {
-    const canSave = G.game.scene === 'play' && G.state && G.world && G.world.map && !(G.script.running || G.script.busy);
+    const canSave = !!(G.state && (G.state.map || (G.world && G.world.map)) && G.game.scene === 'play');
     return openModal({
       title: '저장 슬롯 관리',
       render: (body) => {
-        note(body, '자동 저장은 이동·장면 종료·30초 주기·창 닫기 시 자동으로 갱신됩니다. 오래 보존할 기록은 수동 슬롯(1~3)에 저장해 두세요.');
+        note(body, '자동 저장은 지도·문 이동·장면 종료·15초 주기(메뉴 중 20초 보조)·창 닫기 시 자동으로 갱신됩니다. 대화나 이벤트 중에도 자동 슬롯과 수동 슬롯(1~3) 어디든 즉시 저장할 수 있습니다.');
         const slots = G.st.listSlots ? G.st.listSlots() : [{ id: 'auto', label: '자동 저장', save: G.st.load() }];
         for (const sl of slots) {
           const has = !!sl.save;
           sec(body, sl.label);
           body.appendChild(row({
             name: has ? '[y]' + saveSummaryText(sl.save) + '[/]' : '[s]비어 있음[/]',
-            desc: sl.id === 'auto' ? '자동 저장 전용 슬롯' : '수동 저장 슬롯',
+            desc: sl.id === 'auto' ? '자동 저장 · 빠른 저장(F5) 슬롯' : '수동 저장 슬롯',
             onClick: has ? () => { closeModal(); hideTitle(); G.game.continueGame(sl.save); } : null,
           }));
           const acts = document.createElement('div');
@@ -1224,12 +1642,13 @@
             if (!disabled) b.addEventListener('click', fn);
             acts.appendChild(b);
           };
-          if (sl.id !== 'auto') {
-            mkBtn(has ? '덮어써서 저장' : '여기에 저장', !has && canSave, !canSave, () => {
-              if (G.st.save(G.state, false, sl.id)) { toast(sl.label + '에 저장했다', 'good'); sfx('save'); refresh(); }
-              else { toast('지금은 저장할 수 없다', 'bad'); sfx('buzz'); }
-            });
-          }
+          mkBtn(has ? '덮어써서 저장' : '여기에 저장', !has && canSave, !canSave, () => {
+            const ok = G.st && typeof G.st.saveNow === 'function'
+              ? G.st.saveNow(G.state, sl.id, { label: sl.label + ' 저장 완료', reason: 'manual' })
+              : (G.st && G.st.save && G.st.save(G.state, true, sl.id, { label: sl.label + ' 저장 완료', reason: 'manual' }));
+            if (ok) { toast(sl.label + '에 저장했다', 'good'); sfx('save'); refresh(); }
+            else { toast('저장하지 못했다', 'bad'); sfx('buzz'); }
+          });
           mkBtn('불러오기', has, !has, () => { closeModal(); hideTitle(); G.game.continueGame(sl.save); });
           mkBtn('삭제', false, !has, () => {
             if (G.st.deleteSlot) G.st.deleteSlot(sl.id);
@@ -1414,7 +1833,7 @@
       ['마우스', isMod ? '겨누기 (360°) · 좌클릭 공격 · 우클릭 스킬 1 · Shift+우클릭/사이드 스킬 2 · 휠 무기 순환 · 가운데 도구' : '겨누기 (360°) · 좌클릭 공격 · 우클릭 스킬 1 · Shift+우클릭/사이드 스킬 2 · 휠/가운데 무기 순환'],
       [kLbl('attack', 'J') + ' · 좌클릭', '든 무기로 공격 (검: 길게 모으면 회전 베기 / 활: 조준 후 발사 / 마법: 주문)'],
       [kLbl('interact', 'F'), '상호작용 · 대화 · 들기 (공격과 분리되어 실수 베기 방지)'],
-      [kLbl('dodge', 'Space') + (isMod ? ' · Shift' : ''), '구르기 · 대쉬 (적 공격 직전 구르기 = 완벽 회피)'],
+      [kLbl('dodge', 'Space') + (isMod ? ' · Shift' : ''), '대쉬 · 마우스 방향 구르기 (적 공격 직전 구르기 = 완벽 회피)'],
       [kLbl('magic', 'Q') + ' / ' + kLbl('skill2', 'E'), '든 무기의 스킬 1 · 스킬 2 (메뉴 열림 중엔 탭 넘기기)'],
       [kLbl('special', 'R'), '든 무기의 필살기 (게이지 가득)'],
       [isMod ? (kLbl('wep1', '1') + '/' + kLbl('wep2', '2') + '/' + kLbl('wep3', '3') + ' · ' + kLbl('bow', 'Tab')) : kLbl('bow', 'K'), isMod ? '무기 즉시 전환(검/활/마법) · 무기 순환' : '무기 순환 (검 → 활 → 마법)'],

@@ -1,7 +1,7 @@
 /* 제9장 「영원한 밤」 — 블랙 · 등불 거리 · 밤의 정보상 미드나잇 · 눈먼 등대지기 · 녹턴의 성(던전 9)
    해가 뜨지 않는 땅. 사람들은 등불 아래서 소곤소곤 말한다.
    갈래마다 성에 드는 길이 다르다(새벽: 성문을 날린다 · 질서: 정직한 문지기 고르디 · 밤: 묘지의 뒷길).
-   성 꼭대기의 녹턴 → 허용 손실 장부 → 카이론의 그림자가 말하는 것 → 리라가 누구인지 */
+   성 꼭대기의 녹턴 → 허용 손실 원부 → 카이론의 그림자가 말하는 것 → 리라가 누구인지 */
 (function () {
   'use strict';
   const G = globalThis.G;
@@ -33,11 +33,11 @@
   /* ───────── 물건 · 글 ───────── */
   const item = (id, o) => { G.data.ITEMS[id] = Object.assign({ id, price: 0, desc: '' }, o); };
   item('key_night', { type: 'key', name: '밤의 열쇠', desc: '하늘 정거장의 문을 여는 열쇠. 아우룸 시대부터 밤의 성에 보관되어 왔다.' });
-  item('ledger', { type: 'key', name: '허용 손실 장부', desc: '카이론의 원부 사본. 마을마다 「허용 손실」 숫자. 맨 끝 줄: 「예비 그릇 — 세린의 아이」.' });
+  item('ledger', { type: 'key', name: '허용 손실 원부', desc: '카이론의 원부 사본. 마을마다 「허용 손실」 숫자. 맨 끝 줄: 「예비 그릇 — 세린의 아이」.' });
   item('letter_orhan', { type: 'letter', name: '눈먼 등대지기의 편지', desc: '블루 등대의 루체에게.', read: '「루체. 아빠다. 검은 별 조각을 쫓다가 눈이 멀었다. 블랙 마을에서 등불지기 일을 거든다. 불 냄새로 일한다. 등불은 켜져 있니? 켜져 있으면 됐다. — 아빠」' });
   item('letter_luce', { type: 'letter', name: '루체의 답장', desc: '블랙의 아빠에게.', read: '「아빠. 불은 켜져 있어. 백광으로 켠 불이라 절대 안 꺼져. 그러니까 천천히 와도 돼. 대신 꼭 와. — 루체」' });
   item('fish_gold', { type: 'key', name: '황금 고등어', desc: '비늘이 금화처럼 반짝인다. 고양이가 환장한다고 한다.' });
-  G.data.BOOKS.b_ledger = { name: '허용 손실 장부 (사본)', short: '녹턴의 책상 위 두꺼운 기록부', pages: ['그린 — 허용 손실 12. 레드 — 40. 블루 — 26. 옐로 — 55. 퍼플 — 9. 무지개 — 0(천년제 기둥 가동 시 300). 화이트 — 성녀 관리. 그레이 — 해당 없음. 블랙 — 녹턴 관리.', '「허용 손실: 흑점 방위를 위해 빛바램으로 잃어도 되는 사람의 수. 해마다 갱신.」 — 카이론', '맨 끝 줄, 다른 잉크로: 「예비 그릇 — 세린의 아이 (1). 예측이 틀릴 경우에 한해.」', '그 아래, 칼로 긁어낸 자국. 한 줄이 통째로 지워져 있다. 긁은 자국이 아주 오래되었다.'] };
+  G.data.BOOKS.b_ledger = { name: '허용 손실 원부 (사본)', short: '녹턴의 책상 위 두꺼운 기록부', pages: ['그린 — 허용 손실 12. 레드 — 40. 블루 — 26. 옐로 — 55. 퍼플 — 9. 무지개 — 0(천년제 기둥 가동 시 300). 화이트 — 성녀 관리. 그레이 — 해당 없음. 블랙 — 녹턴 관리.', '「허용 손실: 흑점 방위를 위해 빛바램으로 잃어도 되는 사람의 수. 해마다 갱신.」 — 카이론', '맨 끝 줄, 다른 잉크로: 「예비 그릇 — 세린의 아이 (1). 예측이 틀릴 경우에 한해.」', '그 아래, 칼로 긁어낸 자국. 한 줄이 통째로 지워져 있다. 긁은 자국이 아주 오래되었다.'] };
 
   /* ───────── 성 그림 ───────── */
   const B = G.build, X = G.gfx, R = B.ramp, poly = B.poly, OUT = B.OUT;
@@ -85,7 +85,7 @@
     const P = G.props;
     Wd.add(new P.Waystone({ x: px(BT.plaza.x + 3), y: py(BT.plaza.y + 3), wid: 'w_black', name: '블랙 등불 거리' }));
     Wd.add(new P.Sign({ x: px(X0 + 17), y: py(Y0 + 23), text: '블랙 — 영원한 밤\n「소리를 낮추시오. 밤이 듣고 있소」 — 등불지기 조합' }));
-    // 등불: 흰빛이나 등불로 켠다
+    // 등불: 성광이나 등불로 켠다
     LAMPS.forEach(([x, y], i) => {
       const key = 'lamp' + i;
       if (f(key)) { m.lights.push({ x: x * TS + 8, y: y * TS + 2, r: 70, warm: 'rgba(255,240,200,0.3)' }); return; }
@@ -129,7 +129,10 @@
   /* ───────── 미드나잇 ───────── */
   ST.person('bk_mid', { id: 'midnight', x: 6, y: 3, dir: 'down', mark: () => (!f('c9_mid') ? '!' : null), talk: async (c, n) => {
     c.flag('met:midnight');
-    if (f('c9_mid')) { await c.say(n, ST.lines({ c9: f('d9:boss') ? '녹턴이 창가에서 비켜섰다며. 처음으로. …고양이는 울 줄 몰라서 다행이군.' : '녹턴은 성 꼭대기에 있네. 늘 하늘만 보고 있지.', c10: '로켓? 고양이는 높은 데를 좋아하지. 그런데 그렇게 높은 데는 아니야.' }), { face: 'smirk' }); return; }
+    if (f('c9_mid')) { await c.say(n, ST.lines({
+      c9: f('d9:boss') ? ['녹턴이 창가에서 비켜섰다며. 처음으로. …고양이는 울 줄 몰라서 다행이군.', '어둠이 옅어질수록 밤의 성도 조금씩 잠에서 깨는 모양이네.'] : ['녹턴은 성 꼭대기에 있네. 늘 하늘만 보고 있지.', '밤의 도시에선 목소리를 낮추는 게 예의라네. 어둠은 꽤 예민하거든.'],
+      c10: ['로켓? 고양이는 높은 데를 좋아하지. 그런데 그렇게 높은 데는 아니야.', '천휘의 빛이 이 골목까지 닿거든. 다녀오면 황금 고등어 한 마리쯤은 사 줘야겠네.']
+    }), { face: 'smirk' }); return; }
     c.lock(true);
     await c.cinema(true);
     await c.say(n, '…어서 오게. 밤의 정보상, 미드나잇이라네. 순백의 아이로군. 냄새로 알았지. 천 년 만에 맡는 냄새야. …아니, 그리 오래는 아닌가.', { face: 'smirk' });
@@ -251,7 +254,7 @@
   ST.folk('bk_shop', { name: '밤의 가게 주인', folk: 'nightm', x: 5, y: 3, lines: { c9: async (c) => { const k = await c.choice('소리 없이 사고, 소리 없이 파오.', ['물건을 산다', '괜찮아요'], { name: '밤의 가게 주인' }); if (k === 0) await c.shop('black'); } } });
   ST.folk('bk_inn', { name: '등불 여관 주인', folk: 'nightw', x: 4, y: 3, lines: { c9: async (c) => { const k = await c.choice('여긴 늘 밤이라 언제 자도 돼요. 대신 아침은 없어요. (60골드)', ['쉰다', '괜찮아요'], { name: '등불 여관 주인' }); if (k === 0) { if (S().gold >= 60) c.gold(-60); await c.rest(); } } } });
   ST.folk('world', { name: '밤 사람', folk: 'nightw', ...OW.pt(262, 58), wander: 24, lines: { c9: ['쉿. 크게 말하면 밤이 들어요. …농담이에요. 녹턴 님이 들어요.', '해? 그림으로 봤어요. 둥글고 노랗다면서요. 무섭지 않아요?'], c10: '어제 동쪽 하늘이 조금 파랬어요! 태어나서 처음 봤어요! 다들 지붕에 올라가서 울었어요.' } });
-  ST.folk('world', { name: '밤 아이', folk: 'kid', ...OW.pt(272, 60), wander: 20, lines: { c9: ['리라 누나 알아? 노래하는 누나. 어릴 때 성에서 살았대. 공주님이래!', '흰빛 ' + (girl() ? '누나' : '형아') + ' 옆에 있으면 그림자가 생겨! 신기해!'] } });
+  ST.folk('world', { name: '밤 아이', folk: 'kid', ...OW.pt(272, 60), wander: 20, lines: { c9: ['리라 누나 알아? 노래하는 누나. 어릴 때 성에서 살았대. 공주님이래!', '백광 ' + (girl() ? '누나' : '형아') + ' 옆에 있으면 그림자가 생겨! 신기해!'] } });
   ST.folk('world', { name: '해골 기사', folk: 'knight', x: CASTLE.x + 3, y: CASTLE.y + 4, dir: 'down', when: () => !f('c9_in'), lines: { c9: '「…밤의 성. 허가 없는 자. 출입. 불가. 교대 시간. 천 년째. 안 옴.」' } });
 
   /* ═════════ 녹턴의 성 (던전 9) ═════════ */
@@ -325,7 +328,7 @@
     await c.narr('녹턴이 무릎을 꿇었다. 얼굴을 가린 천이 흘러내렸다. 지친 눈이었다. 아주 오래 잠을 못 잔 눈.');
     await c.say(nc, '……그림자는, 빛이 있어야 생긴다. 나는 카이론의 그림자였다. 그런데 그의 빛은 16년 전에 꺼졌다. 세린과 함께.', { face: 'sad' });
     if (promised) await c.say(nc, '오래 누군가 그 말을 해 주기를 기다렸다. 「멈추겠다」. 「이기겠다」가 아니라.', { face: 'cry' });
-    await c.say(nc, '책상 위의 문서를 봐라. 카이론의 [r]허용 손실 장부[/]. 마을마다 숫자가 있다. 잃어도 되는 사람의 수.', { face: 'normal' });
+    await c.say(nc, '책상 위의 문서를 봐라. 카이론의 [r]허용 손실 원부[/]. 마을마다 숫자가 있다. 잃어도 되는 사람의 수.', { face: 'normal' });
     c.book('b_ledger'); for (const pg of G.data.BOOKS.b_ledger.pages) await c.narr(pg);
     await c.getItem('ledger');
     await c.say('toria', '…「예비 그릇 — 세린의 아이」. 그리고 그 아래… 한 줄이 지워졌어.', { face: 'shock' });
@@ -335,9 +338,9 @@
     const Ly = S().party.includes('lyra') ? 'lyra' : c.spawn({ cid: 'lyra', x: bx - 30, y: by + 30, dir: 'up' });
     if (Ly !== 'lyra') { await c.move(Ly, bx - 20, by + 16, { speed: 60 }); }
     c.music('dream');
-    await c.say(nc, k === 1 ? '…그것도 대답하겠다. 먼저, 지운 줄부터.' : k === 2 ? '…묻지 않는군. 그래도 말하겠다. 대답하지 않은 것이 내가 한 일의 전부였다. 오늘은 그 일을 그만두겠다.' : '……', { face: 'sad' });
+    await c.say(nc, k === 1 ? '…그것도 대답하겠다. 먼저, 지운 줄부터.' : k === 2 ? '…묻지 않는군. 그래도 말하겠다. 대답하지 않은 것이 내가 한 일의 전부였다. 오늘은 그 일을 그만두겠다.' : '…지운 사람이 내 이름을 남기진 않는다. 그래도, 먼저 그 줄부터 말하겠다.', { face: 'sad' });
     await c.say(nc, '지운 줄은 이랬다. 「예비 그릇 — 세린의 첫째 (1). 예측이 틀릴 경우 먼저.」', { face: 'closed' });
-    await c.say(Ly, '……', { face: 'sad' });
+    await c.say(Ly, '…녹턴. 그건 묻어 두기로 했잖아요.', { face: 'sad' });
     await c.say(nc, '세린에게는 아이가 둘 있었다. 첫째는 여기, 밤 속에 숨겼다. 카이론의 명부에서 지우고, 이름을 바꾸고, 노래를 가르쳤다. 둘째는 숲으로. 에벨린에게.', { face: 'normal' });
     await c.say(Ly, '…「두 개의 등불이 있었네. 하나는 하늘로, 하나는 숲으로.」 사실은 하나는 밤으로, 하나는 숲으로예요. 가사를 바꿨어요. 들킬까 봐.', { face: 'cry' });
     await c.say(Ly, '나는 리라예요. 세린의 첫째. …당신 ' + (girl() ? '언니' : '누나') + '예요.', { face: 'cry' });
@@ -367,7 +370,7 @@
     await c.say('kairon', '녹턴. …졌군. 처음으로.', { face: 'closed', vision: true });
     await c.say(nc, '……카이론.', { face: 'sad' });
     await c.say('kairon', '세린의 아이. …문서를 봤군. 틀린 숫자는 없다. 흑점까지 남은 날은 아흔 일. 천휘에서 기다리겠다. 오지 않으면 내가 끝낸다.', { face: 'normal' });
-    if (f('lyra_sister')) { await c.say('kairon', '…그 옆의 아이는 누구지. 내 명부에 없는 얼굴이군.', { face: 'shock' }); await c.say(Ly, '…명부에 없는 사람이에요. 그러니까 세지 마요.', { face: 'angry' }); await c.say('kairon', '……', { face: 'sad' }); }
+    if (f('lyra_sister')) { await c.say('kairon', '…그 옆의 아이는 누구지. 내 명부에 없는 얼굴이군.', { face: 'shock' }); await c.say(Ly, '…명부에 없는 사람이에요. 그러니까 세지 마요.', { face: 'angry' }); await c.say('kairon', '…그 목소리. 세린과 닮았군.', { face: 'sad' }); }
     await c.say('kairon', '…오늘도 한 겹 더 자랐군. 세린이 늘 하던 인사다.', { face: 'sad' });
     await c.narr('빛줄기가 거두어졌다. 밤이 다시 내려앉았다. 그런데 — 동쪽 끝 하늘이, 아주 조금, 파래져 있었다.');
     c.music('sad');
@@ -382,7 +385,7 @@
     G.world.add(new ST.Portal({ x: (r.x0 + 12) * TS + 8, y: (r.y0 + 10) * TS + 12, to: 'world', tox: CASTLE.x + 6, toy: CASTLE.y + 5 }));
     await c.cinema(false);
     c.lock(false);
-    c.journal('녹턴을 넘었다. 허용 손실 장부. 지워진 한 줄은 리라였다 — 세린의 첫째, 내 ' + (girl() ? '언니' : '누나') + '. ' + (f('kairon_father') ? '카이론은 우리의 아버지다. ' : '') + '밤의 열쇠를 받았다. 하늘로 가려면 알록달록 곶의 피로스를.');
+    c.journal('녹턴을 넘었다. 허용 손실 원부. 지워진 한 줄은 리라였다 — 세린의 첫째, 내 ' + (girl() ? '언니' : '누나') + '. ' + (f('kairon_father') ? '카이론은 우리의 아버지다. ' : '') + '밤의 열쇠를 받았다. 하늘로 가려면 알록달록 곶의 피로스를.');
     c.save();
   }
 

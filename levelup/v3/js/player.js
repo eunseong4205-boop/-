@@ -33,6 +33,11 @@
       if (this.stamDelay > 0) this.stamDelay -= dt;
       else this.stamina = Math.min(this.staminaMax, this.stamina + dt * (this.exhausted ? 22 : 34) * (this.stamRegenMul || 1));
       if (this.exhausted && this.stamina >= this.staminaMax * 0.5) this.exhausted = false;
+      // 컷신·연출 이동 중에는 Player.update의 idle 복귀와 E.move 중복 실행을 막는다
+      if (this.script) {
+        this.leanX = 0; this.stepBob = 0; this.pushT = 0;
+        return;
+      }
       // 넉백
       if (this.kx || this.ky) {
         E.move(m, this, this.kx * dt, this.ky * dt);
@@ -55,6 +60,12 @@
         if (a && a.update) a.update(this, dt, m, ctl);
         // 갈고리에 끌려가는 동안은 구덩이 · 물 위를 지나간다 — 예전엔 걷기 공격을 넣으며 여기서 발밑을 재어, 말뚝에 걸어도 첫 구덩이 칸에서 떨어졌다
         if (!(this.state === 'hook' && this.hook && this.hook.pull)) this.checkGround(m, dt);
+        return;
+      }
+      if ((this.locked || (G.script && G.script.running)) && !this.autoMove) {
+        this.vx = 0; this.vy = 0; this.leanX = 0; this.stepBob = 0; this.pushT = 0;
+        if (this.state === 'walk') this.state = 'idle';
+        this.checkGround(m, dt);
         return;
       }
       let ax = ctl ? I.axisX : 0, ay = ctl ? I.axisY : 0;
@@ -117,7 +128,7 @@
       }
       // 버튼
       if (ctl) {
-        if (I.pressed('dodge')) this.tryRoll(ax, ay);
+        if (I.pressed('dodge')) this.tryRoll(G.state, null, ax, ay);
         else for (const k of ['attack', 'bow', 'magic', 'tool', 'special']) {
           const a = this.actions[k];
           if (a && a.input && a.input(this, m)) break;
@@ -144,17 +155,43 @@
       if (!(G.combat && G.combat.explicitAim && G.combat.explicitAim(this))) this.face = n;
     }
 
+    /* ── 구르기 방향 계산: 마우스 방향 구르기(기본 켬) → 이동 입력 / 바라보는 방향 폴백 ── */
+    computeRollDir(s, ax, ay) {
+      const st = s && s.settings;
+      if (!(st && st.mouseRoll === false) && !(st && st.mouseAim === false) && !I.touchMode) {
+        const ea = G.combat && typeof G.combat.explicitAim === 'function' ? G.combat.explicitAim(this) : null;
+        if (ea && ea.src === 'mouse') return [ea.x, ea.y];
+        const M = I.mouse;
+        if (M && M.used && M.inside !== false && M.x != null && M.y != null) {
+          const cv = typeof document !== 'undefined' ? document.getElementById('cv') : null;
+          const W = G.world;
+          if (cv && W && typeof cv.getBoundingClientRect === 'function') {
+            const r = cv.getBoundingClientRect();
+            if (r && r.width > 0 && r.height > 0) {
+              const wx = (M.x - r.left) * cv.width / r.width + (W.rcx || 0);
+              const wy = (M.y - r.top) * cv.height / r.height + (W.rcy || 0);
+              const dx = wx - this.x, dy = wy - (this.y - 9 - (this.jz || 0));
+              if (U.len(dx, dy) >= 4) return U.norm(dx, dy);
+            }
+          }
+        }
+      }
+      return U.len(ax, ay) > 0.2 ? U.norm(ax, ay) : this.face;
+    }
+
     /* ── 구르기: 짧은 무적 · 기력 소모 ── */
-    tryRoll(ax, ay) {
+    tryRoll(s, d, ax, ay) {
+      if (typeof s === 'number' || s == null) { ax = s; ay = d; s = G.state; d = null; }
+      if (!s) s = G.state;
       if (this.exhausted || this.swimming) { if (G.audio) G.audio.sfx('buzz'); return false; }
       if ((this.rollCd || 0) > 0) return false;
-      const dv = G.st.derive(G.state);
+      const dv = d || G.st.derive(s);
       const cost = this.rollCost || 24;
       if (this.stamina < cost * 0.5) { this.exhausted = true; return false; }
       this.stamina -= cost; this.stamDelay = 0.58;
       if (this.stamina <= 0) { this.stamina = 0; this.exhausted = true; }
-      const n = U.len(ax, ay) > 0.2 ? U.norm(ax, ay) : this.face;
-      this.rollDir = n; this.dir = U.dir4(n[0], n[1], this.dir);
+      const n = this.computeRollDir(s, ax, ay);
+      this.rollDir = n; this.face = [n[0], n[1]]; this.dir = U.dir4(n[0], n[1], this.dir);
       this.rollOx = this.x; this.rollOy = this.y;
       this.rollCd = 0.14 * (dv.rollCdMul || 1);
       this.setState('roll');

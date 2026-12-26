@@ -291,7 +291,7 @@
     const s = S(), list = [];
     const T2 = G.data.TRUTHS;
     for (const k of Object.keys(s.truth || {})) if (T2[k]) list.push(T2[k].name);
-    if (s.inv.ledger) list.push('허용 손실 장부');
+    if (s.inv.ledger) list.push('허용 손실 원부');
     if (s.inv.silver_rec) list.push('612년의 기록판');
     if (s.inv.letter_lumie) list.push('루미에의 편지');
     if (f('c8_recording')) list.push('볼트 아내의 녹음');
@@ -327,12 +327,12 @@
     let persuaded = false;
     if (k === 0 && ev.length >= 5) {
       for (const e of ev.slice(0, 8)) { await c.narr('[y]' + e + '[/]'); }
-      await c.say('kairon', '……', { face: 'closed' });
+      await c.say('kairon', '…부정할 수 없군. 내 계산은 그날 밤 이미 갈라져 있었다.', { face: 'closed' });
       await c.say('kairon', '알고 있었다. 전부. 아스텔의 관측표도, 볼트의 부치지 못한 편지도, 스텔라의 화면도. 열여섯 해 전 그날 밤부터.', { face: 'sad' });
       await c.say('kairon', '모으면 모을수록 흑점이 더 빨리 다가온다는 걸 알았다. 그래도 멈추지 못하고 더 빨리 긁어모았다. 흑점보다 한 발이라도 먼저 막으려고. …계산을 멈추는 순간, 내 모든 것이 무너질 것 같아서.', { face: 'cry' });
       persuaded = true;
     } else if (k === 2) {
-      await c.say('kairon', '………', { face: 'shock' });
+      await c.say('kairon', '…그 이름을 듣게 될 줄은, 천 년의 밤을 지나도 몰랐군.', { face: 'shock' });
       await c.narr('챔피언의 손이 가늘게 떨렸다. 천 년의 성광을 독차지한 불멸의 패자, 그 손이.');
       await c.say('kairon', '…그 두 글자를 한 번도 입에 올리지 않았다. 부르는 순간, 내가 세워 온 모든 계산이 무너지니까.', { face: 'cry' });
       if (ev.length >= 3) { await c.say('kairon', '멈췄다. …이제 어떻게 하지. 계산 없이.', { face: 'sad' }); persuaded = true; }

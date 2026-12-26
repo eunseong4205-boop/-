@@ -49,6 +49,10 @@
           <div class="rh-mini-head"><span id="rh-mini-title">지도</span><small>M</small></div>
           <canvas id="rh-mini-cv" width="192" height="132"></canvas>
         </div>
+        <div id="rh-quest" hidden>
+          <div class="rh-q-head"><span class="rh-q-dot"></span><span class="rh-q-badge" id="rh-q-badge" hidden></span><b id="rh-q-title">현재 목표</b></div>
+          <div id="rh-q-text"></div>
+        </div>
       </div>
       <div class="rh-bot" id="rh-bot"></div>
     </div>
@@ -68,14 +72,18 @@
     <div id="rh-mem" hidden><span id="rh-mem-text"></span></div>
     <div id="rh-mem-arrow" hidden>➤</div>
     <div id="rh-save-ind" aria-live="polite">✦ 자동 저장됨</div>
+    <div id="rh-assist" hidden>
+      <div id="rh-assist-face"><canvas id="rh-assist-cv" width="128" height="128"></canvas></div>
+      <div class="rh-assist-body"><small id="rh-assist-title"></small><b id="rh-assist-line"></b></div>
+    </div>
     <div id="cine-top" class="cine"></div><div id="cine-bot" class="cine"></div>
     <div id="toasts"></div>
     <div id="banner" hidden><small id="banner-sub"></small><b id="banner-title"></b></div>
     <div id="area" hidden><small id="area-sub"></small><b id="area-name"></b></div>
     <div id="bubbles" aria-hidden="true"></div>
     <div id="dialog" hidden>
-      <div id="dlg-face"><canvas id="dlg-cv" width="96" height="96"></canvas></div>
-      <div id="dlg-body"><div id="dlg-name"></div><div id="dlg-text"></div></div>
+      <div id="dlg-face"><canvas id="dlg-cv" width="256" height="256"></canvas></div>
+      <div id="dlg-body"><div id="dlg-name-row"><div id="dlg-name"></div><span id="dlg-rel-badge" hidden></span></div><div id="dlg-text"></div></div>
       <div id="dlg-next">◆</div>
     </div>
     <div id="choices" hidden></div>

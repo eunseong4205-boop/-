@@ -364,6 +364,7 @@
   }
 
   /* ───────── 마을 사람 ───────── */
+  const ROUTINE_STATES = new Set(['idle', 'stroll', 'visit', 'chat', 'react', 'retire']);
   class NPC extends E.Ent {
     constructor(o) {
       super(Object.assign({ kind: 'npc', bw: 10, bh: 6, solid: true, npc: true, wanderR: 0, speed: 26, look: {}, name: '', talk: null }, o));
@@ -371,13 +372,24 @@
       this.state = 'idle'; this.st = 0; this.walkT = 0; this.aT = 1 + Math.random() * 3;
       this.blinkSeed = Math.random() * 3;
       this.baseDir = this.dir;
+      this.routine = ROUTINE_STATES.has(this.routine) ? this.routine : 'idle';
+      this.lookT = 3 + Math.random() * 5;
+      this.breathPhase = Math.random() * Math.PI * 2;
+    }
+    setRoutine(r) {
+      this.routine = ROUTINE_STATES.has(r) ? r : 'idle';
+      return this.routine;
     }
     blockBox() { return this.hidden ? null : { x: this.x - 5, y: this.y - 6, w: 10, h: 6 }; }   // 숨은 사람은 길을 막지 않는다
     update(dt, Wd) {
       this.t += dt; this.st += dt;
-      if (this.hideIf && this.hideIf()) { this.hidden = true; return; }
+      if ((this.hideIf && this.hideIf()) || this.scheduleHidden) { this.hidden = true; return; }
       this.hidden = false;
       if (this.script) return;              // 연출이 움직이는 중
+      if (G.script && (G.script.running || G.script.busy)) {
+        if (this.state === 'walk' && !this._departing && !this.leaving) { this.state = 'idle'; this.vx = this.vy = 0; }
+        return;
+      }
       if (this.barkT > 0) this.barkT -= dt;
       const p = Wd.player;
       const near = p && U.dist(p.x, p.y, this.x, this.y) < 40;
@@ -387,16 +399,70 @@
         this.pushT = (this.pushT || 0) + dt;
         if (this.pushT > 0.3) { if (!(this.passT > 0) && Math.random() < 0.35 && G.cine && G.cine.bubble && !G.script.running) G.cine.bubble(this, U.pick(['앗, 지나가요', '어이쿠', '먼저 가요']), { life: 1.2 }); this.passT = 0.8; }
       } else if (this.pushT > 0) this.pushT = Math.max(0, this.pushT - dt * 2);
-      if (near && this.lookAt !== false && !this.busy) { this.dir = U.dir4(p.x - this.x, p.y - this.y, this.dir); if (this.state === 'walk') this.state = 'idle'; }
+      // 99u_living_npcs_presence가 자율 일과를 제어 중인 경우(대화/퇴근/반응/순회)는 시선·길비킴만 보조한다
+      if (this.lifeControlled) {
+        if (near && this.lookAt !== false && !this.busy && this.routine !== 'chat' && this.routine !== 'retire') {
+          this.dir = U.dir4(p.x - this.x, p.y - this.y, this.dir);
+          if (this.state === 'walk') { this.state = 'idle'; this.vx = this.vy = 0; }
+        }
+        if (this.barks && near && !(this.barkT > 0) && !G.script.running && this.routine !== 'chat') {
+          this.barkT = 12 + Math.random() * 8;
+          const b = typeof this.barks === 'function' ? this.barks() : U.pick(this.barks);
+          if (b && G.cine) G.cine.bubble(this, b, { life: 2.6 });
+        }
+        return;
+      }
+      if (near && this.lookAt !== false && !this.busy) { this.dir = U.dir4(p.x - this.x, p.y - this.y, this.dir); if (this.state === 'walk') this.state = 'idle'; this.vx = this.vy = 0; }
       else if (this.wanderR && !this.busy) {
         this.aT -= dt;
-        if (this.aT <= 0) { this.aT = 1.5 + Math.random() * 3; if (Math.random() < 0.5) { const a = Math.random() * Math.PI * 2; this.wdir = [Math.cos(a), Math.sin(a)]; } else this.wdir = null; if (U.dist(this.x, this.y, this.home.x, this.home.y) > this.wanderR) this.wdir = U.norm(this.home.x - this.x, this.home.y - this.y); }
+        if (this.aT <= 0) {
+          this.aT = 1.5 + Math.random() * 3;
+          if (Math.random() < 0.55) { const a = Math.random() * Math.PI * 2; this.wdir = [Math.cos(a), Math.sin(a)]; this.routine = 'stroll'; }
+          else { this.wdir = null; this.routine = 'idle'; }
+          if (U.dist(this.x, this.y, this.home.x, this.home.y) > this.wanderR) { this.wdir = U.norm(this.home.x - this.x, this.home.y - this.y); this.routine = 'stroll'; }
+        }
         if (this.wdir) {
           const r = E.move(Wd.map, this, this.wdir[0] * this.speed * dt, this.wdir[1] * this.speed * dt);
           this.dir = U.dir4(this.wdir[0], this.wdir[1], this.dir); this.state = 'walk'; this.walkT += dt; this.vx = this.wdir[0] * this.speed; this.vy = this.wdir[1] * this.speed;
-          if (r.hitX || r.hitY || (p && U.dist(p.x, p.y, this.x, this.y) < 16)) { this.wdir = null; this.state = 'idle'; }
-        } else { this.state = 'idle'; this.vx = this.vy = 0; }
-      } else if (!near && this.baseDir && !this.busy) this.dir = this.baseDir;
+          if (p && U.dist(p.x, p.y, this.x, this.y) < 16) { this.wdir = null; this.state = 'idle'; this.vx = this.vy = 0; this.routine = 'idle'; }
+          else if (r.hitX || r.hitY) {
+            // 벽·가구에 부딪히면 뚝 멈추기보다 부드럽게 옆/반대 방향으로 몸을 틀어 본다
+            this._turnRetry = (this._turnRetry || 0) + 1;
+            if (this._turnRetry <= 2) {
+              const turn = (this._turnRetry === 1 ? 1 : -1) * (Math.PI * 0.42 + Math.random() * 0.35);
+              const cos = Math.cos(turn), sin = Math.sin(turn);
+              const nx = this.wdir[0] * cos - this.wdir[1] * sin;
+              const ny = this.wdir[0] * sin + this.wdir[1] * cos;
+              this.wdir = U.norm(nx, ny);
+              this.aT = Math.min(this.aT, 0.9 + Math.random() * 0.8);
+            } else {
+              this._turnRetry = 0;
+              this.wdir = null; this.state = 'idle'; this.vx = this.vy = 0; this.routine = 'idle';
+              this.aT = 0.8 + Math.random() * 1.2;
+            }
+          } else this._turnRetry = 0;
+        } else {
+          this.state = 'idle'; this.vx = this.vy = 0; this.routine = 'idle';
+          this.lookT = (this.lookT == null ? 4 : this.lookT) - dt;
+          if (this.lookT <= 0 && this.lookAt !== false) {
+            this.lookT = 3.2 + Math.random() * 4.5;
+            const dirs = ['down', 'left', 'right', 'up'];
+            this.dir = Math.random() < 0.35 && this.baseDir ? this.baseDir : dirs[Math.floor(Math.random() * dirs.length)];
+          }
+        }
+      } else if (!near && !this.busy) {
+        this.lookT = (this.lookT == null ? 4.5 : this.lookT) - dt;
+        if (this.lookT <= 0 && this.lookAt !== false && !(this.look && this.look.kind)) {
+          this.lookT = 4.5 + Math.random() * 5.5;
+          if (Math.random() < 0.45) {
+            const adj = { down: ['left', 'right'], up: ['left', 'right'], left: ['down', 'up'], right: ['down', 'up'] };
+            const cand = adj[this.baseDir || 'down'] || ['left', 'right'];
+            this.dir = cand[Math.floor(Math.random() * cand.length)];
+          } else if (this.baseDir) this.dir = this.baseDir;
+        } else if (this.baseDir && this.lookT > 2.2) {
+          this.dir = this.baseDir;
+        }
+      }
       // 지나가면 한마디
       if (this.barks && near && !(this.barkT > 0) && !G.script.running) { this.barkT = 12 + Math.random() * 8; const b = typeof this.barks === 'function' ? this.barks() : U.pick(this.barks); if (b && G.cine) G.cine.bubble(this, b, { life: 2.6 }); }
     }
@@ -430,17 +496,18 @@
       if (this.emote) drawEmote(g, this, cx, cy);
     }
   }
-  /** 감정 표시: ! ? ♪ … 💢 */
+  /** 감정 표시: ! ? ♪ … 💢 ♥ 💦 */
   function drawEmote(g, e, cx, cy) {
     const em = e.emote; em.t = (em.t || 0) + 1 / 60;
     if (em.t > (em.life || 1.2)) { e.emote = null; return; }
     const x = Math.round(e.x - cx), y = Math.round(e.y - cy - 36 - Math.min(4, em.t * 30));
     g.fillStyle = '#fff8e8'; g.fillRect(x - 5, y - 6, 11, 10); g.fillRect(x - 1, y + 4, 3, 2);
     g.strokeStyle = '#1e1628'; g.strokeRect(x - 5.5, y - 6.5, 12, 11);
-    const GL = { '!': ['010', '010', '010', '000', '010'], '?': ['111', '001', '010', '000', '010'], '♪': ['011', '010', '010', '110', '110'], '…': ['000', '000', '000', '000', '101'], '💢': ['101', '010', '101', '000', '000'], '♥': ['000', '101', '111', '010', '000'] };
+    const GL = { '!': ['010', '010', '010', '000', '010'], '?': ['111', '001', '010', '000', '010'], '♪': ['011', '010', '010', '110', '110'], '…': ['000', '000', '000', '000', '101'], '💢': ['101', '010', '101', '000', '000'], '♥': ['000', '101', '111', '010', '000'], '💦': ['010', '111', '111', '111', '010'] };
     const gl = GL[em.k] || GL['…'];
-    g.fillStyle = em.k === '!' || em.k === '💢' ? '#d83a3a' : em.k === '?' ? '#3a6ad8' : em.k === '♪' || em.k === '♥' ? '#d83a8a' : '#3a3050';
+    g.fillStyle = em.k === '!' || em.k === '💢' ? '#d83a3a' : em.k === '?' ? '#3a6ad8' : em.k === '♪' || em.k === '♥' ? '#d83a8a' : em.k === '💦' ? '#3a9ae8' : '#3a3050';
     for (let j = 0; j < 5; j++) for (let i = 0; i < 3; i++) if (gl[j][i] === '1') g.fillRect(x - 1 + i, y - 4 + j, 1, 1);
+    if (em.k === '💦') { g.fillStyle = '#c8f0ff'; g.fillRect(x - 1, y - 3, 1, 2); g.fillStyle = '#6ac0ff'; g.fillRect(x + 2, y - 4, 1, 1); }
     if (em.k === '…') { g.fillRect(x - 3, y, 1, 1); g.fillRect(x + 3, y, 1, 1); }
   }
 
